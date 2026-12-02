@@ -1,0 +1,11 @@
+{
+  "name": "aileron_pulse",
+  "atmosphere": "isa1976",
+  "xcg": 0.35,
+  "trim": { "tasMps": 150.0, "altitudeM": 3000.0 },
+  "durationS": 30.0,
+  "inputs": [
+    { "t": 1.0, "aileronDeg": 5.0 },
+    { "t": 1.5, "aileronDeg": 0.0 }
+  ]
+}

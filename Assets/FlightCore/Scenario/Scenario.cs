@@ -1,0 +1,111 @@
+using System;
+using System.Collections.Generic;
+
+namespace FlightCore.Scenarios
+{
+    // Folder is FlightCore/Scenario, namespace is FlightCore.Scenarios so the class name Scenario does not clash with it.
+
+    /// <summary>One step-wise input entry. Null = field not given (keeps the previous delta). Deltas from the trim controls.</summary>
+    public sealed class ScenarioInput
+    {
+        public double T;
+        public double? ElevatorDeg, AileronDeg, RudderDeg;
+        /// <summary>Throttle delta in 0..1 units.</summary>
+        public double? Throttle;
+    }
+
+    /// <summary>A scripted run: trim condition, duration and step-wise control deltas from trim.</summary>
+    public sealed class Scenario
+    {
+        public string Name;
+        /// <summary>"isa1976" or "stevensLewis".</summary>
+        public string Atmosphere;
+        public double Xcg;
+        public double TrimTasMps;
+        public double TrimAltitudeM;
+        public double DurationS;
+        /// <summary>Sorted by T (stable).</summary>
+        public List<ScenarioInput> Inputs = new List<ScenarioInput>();
+
+        /// <summary>Parses the scenario JSON. Throws FormatException with a clear message on any problem.</summary>
+        public static Scenario Parse(string json)
+        {
+            var root = MiniJson.Parse(json) as Dictionary<string, object>;
+            if (root == null) throw new FormatException("scenario: top level must be a JSON object");
+            var s = new Scenario();
+            s.Name = Str(root, "name", "scenario");
+            s.Atmosphere = Str(root, "atmosphere", "isa1976");
+            if (s.Atmosphere != "isa1976" && s.Atmosphere != "stevensLewis")
+                throw new FormatException("scenario: unknown atmosphere '" + s.Atmosphere + "' (use isa1976 or stevensLewis)");
+            s.Xcg = Num(root, "xcg", 0.35, false);
+            var trim = Get(root, "trim") as Dictionary<string, object>;
+            if (trim == null) throw new FormatException("scenario: missing object 'trim'");
+            s.TrimTasMps = Num(trim, "tasMps", 0.0, true);
+            s.TrimAltitudeM = Num(trim, "altitudeM", 0.0, true);
+            s.DurationS = Num(root, "durationS", 0.0, true);
+            if (!(s.DurationS >= 0.0)) throw new FormatException("scenario: durationS must be >= 0");
+
+            object arr = Get(root, "inputs");
+            if (arr != null)
+            {
+                var list = arr as List<object>;
+                if (list == null) throw new FormatException("scenario: 'inputs' must be an array");
+                foreach (object o in list)
+                {
+                    var e = o as Dictionary<string, object>;
+                    if (e == null) throw new FormatException("scenario: each input must be an object");
+                    var inp = new ScenarioInput();
+                    inp.T = Num(e, "t", 0.0, true);
+                    inp.ElevatorDeg = Opt(e, "elevatorDeg");
+                    inp.AileronDeg = Opt(e, "aileronDeg");
+                    inp.RudderDeg = Opt(e, "rudderDeg");
+                    inp.Throttle = Opt(e, "throttle");
+                    s.Inputs.Add(inp);
+                }
+                // stable insertion sort by T
+                for (int i = 1; i < s.Inputs.Count; i++)
+                {
+                    ScenarioInput x = s.Inputs[i];
+                    int j = i - 1;
+                    while (j >= 0 && s.Inputs[j].T > x.T) { s.Inputs[j + 1] = s.Inputs[j]; j--; }
+                    s.Inputs[j + 1] = x;
+                }
+            }
+            return s;
+        }
+
+        private static object Get(Dictionary<string, object> d, string key)
+        {
+            object v;
+            return d.TryGetValue(key, out v) ? v : null;
+        }
+
+        private static string Str(Dictionary<string, object> d, string key, string def)
+        {
+            object v = Get(d, key);
+            if (v == null) return def;
+            var s = v as string;
+            if (s == null) throw new FormatException("scenario: '" + key + "' must be a string");
+            return s;
+        }
+
+        private static double Num(Dictionary<string, object> d, string key, double def, bool required)
+        {
+            object v = Get(d, key);
+            if (v == null)
+            {
+                if (required) throw new FormatException("scenario: missing number '" + key + "'");
+                return def;
+            }
+            if (!(v is double)) throw new FormatException("scenario: '" + key + "' must be a number");
+            double x = (double)v;
+            if (double.IsNaN(x) || double.IsInfinity(x)) throw new FormatException("scenario: '" + key + "' is not finite");
+            return x;
+        }
+
+        private static double? Opt(Dictionary<string, object> d, string key)
+        {
+            return Get(d, key) == null ? (double?)null : Num(d, key, 0.0, true);
+        }
+    }
+}

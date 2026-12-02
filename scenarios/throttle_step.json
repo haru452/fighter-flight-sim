@@ -1,0 +1,10 @@
+{
+  "name": "throttle_step",
+  "atmosphere": "isa1976",
+  "xcg": 0.35,
+  "trim": { "tasMps": 150.0, "altitudeM": 3000.0 },
+  "durationS": 30.0,
+  "inputs": [
+    { "t": 1.0, "throttle": 0.1 }
+  ]
+}

@@ -47,3 +47,6 @@ venv/
 # OS
 .DS_Store
 Thumbs.db
+
+# Headless CLI output
+/out/

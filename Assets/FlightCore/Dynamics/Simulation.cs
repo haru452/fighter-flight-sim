@@ -72,6 +72,12 @@ namespace FlightCore.Dynamics
         /// <summary>Re-evaluates the force models at the current state with the last applied controls (display path, not the hot path).</summary>
         public FlightOutputs Outputs()
         {
+            return Outputs(_lastControls);
+        }
+
+        /// <summary>Same as Outputs() but evaluates the force models with the given controls (e.g. the t = 0 row, before any Step).</summary>
+        public FlightOutputs Outputs(in ControlInputs controls)
+        {
             AircraftState s = State;
             FlightOutputs o = new FlightOutputs();
             o.AltitudeM = -s.PositionNed.Z;
@@ -92,7 +98,7 @@ namespace FlightCore.Dynamics
             double fz = 0.0, thrust = 0.0;
             foreach (IForceModel model in _eom.Models)
             {
-                ForceMoment fm = model.Compute(s, _lastControls, air, ref flags);
+                ForceMoment fm = model.Compute(s, controls, air, ref flags);
                 fz += fm.Force.Z;
                 if (model is F16Engine) thrust += fm.Force.X;
             }
