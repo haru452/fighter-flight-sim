@@ -75,5 +75,31 @@ namespace FlightCore.UnitTests
             Assert.Equal(aFt * Units.FtToM, d.SpeedOfSound, 9);
             Assert.False(d.OutOfRange);
         }
+
+        [Theory]
+        [InlineData(200000.0 * Units.FtToM)]
+        [InlineData(double.PositiveInfinity)]
+        public void StevensLewis_above_cap_clamps_and_flags(double altM)
+        {
+            var sl = new StevensLewisAtmosphere();
+            AirData d = sl.At(altM);
+            AirData r = sl.At(20000.0);
+            Assert.True(d.OutOfRange);
+            Assert.True(double.IsFinite(d.Density) && double.IsFinite(d.Temperature)
+                && double.IsFinite(d.Pressure) && double.IsFinite(d.SpeedOfSound));
+            Assert.Equal(r.Density, d.Density);
+            Assert.Equal(r.Temperature, d.Temperature);
+        }
+
+        [Fact]
+        public void StevensLewis_below_ground_clamps_and_flags()
+        {
+            var sl = new StevensLewisAtmosphere();
+            AirData d = sl.At(-100.0);
+            AirData r = sl.At(0.0);
+            Assert.True(d.OutOfRange);
+            Assert.Equal(r.Density, d.Density);
+            Assert.Equal(r.Temperature, d.Temperature);
+        }
     }
 }
