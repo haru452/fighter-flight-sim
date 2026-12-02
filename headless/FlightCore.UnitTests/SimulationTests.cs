@@ -127,6 +127,33 @@ namespace FlightCore.UnitTests
         }
 
         [Fact]
+        public void Outputs_load_factor_uses_last_applied_controls()
+        {
+            var data = StevensLewisCheckCase.LoadData();
+            var s = new AircraftState();
+            s.Attitude = Quat.Identity;
+            s.VelocityBody = new Vec3(200.0, 0, 10.0);
+            s.PositionNed = new Vec3(0, 0, -3000.0);
+            s.PowerLevel = 50.0;
+            Simulation sim = SimulationFactory.CreateF16(data, Atm, 0.35, s);
+            var u = new ControlInputs { Throttle = 0.5, ElevatorRad = -0.3 };
+            sim.Step(u);
+            double withElevator = sim.Outputs().LoadFactorG;
+
+            MassProperties m = MassProperties.F16(0.35);
+            var aero = new F16Aero(data, m);
+            AircraftState st = sim.State;
+            AirData air = Atm.At(-st.PositionNed.Z);
+            var flags = new FlightFlags();
+            double fzApplied = aero.Compute(st, u, air, ref flags).Force.Z;
+            double fzZero = aero.Compute(st, new ControlInputs { Throttle = 0.5 }, air, ref flags).Force.Z;
+            double g = EquationsOfMotion.StandardGravity;
+            Assert.Equal(-fzApplied / (m.MassKg * g), withElevator, 9);
+            Assert.True(System.Math.Abs(fzApplied - fzZero) > 1.0);
+            Assert.True(System.Math.Abs(withElevator - (-fzZero / (m.MassKg * g))) > 1e-6);
+        }
+
+        [Fact]
         public void Cas_equals_tas_at_sea_level_low_speed()
         {
             var eom = new EquationsOfMotion(NoGyro(), Atm);

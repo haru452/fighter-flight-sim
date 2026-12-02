@@ -47,6 +47,7 @@ namespace FlightCore.Dynamics
 
         private readonly EquationsOfMotion _eom;
         private long _steps;
+        private ControlInputs _lastControls; // default (all zero) before the first Step
 
         public AircraftState State { get; private set; }
         public double Time { get; private set; }
@@ -61,13 +62,14 @@ namespace FlightCore.Dynamics
         public void Step(in ControlInputs u)
         {
             FlightFlags flags;
+            _lastControls = u;
             State = Rk4.Step(_eom, State, u, Dt, out flags);
             Flags = flags;
             _steps++;
             Time = _steps * Dt;
         }
 
-        /// <summary>Re-evaluates the force models at the current state (display path, not the hot path).</summary>
+        /// <summary>Re-evaluates the force models at the current state with the last applied controls (display path, not the hot path).</summary>
         public FlightOutputs Outputs()
         {
             AircraftState s = State;
@@ -86,12 +88,11 @@ namespace FlightCore.Dynamics
             }
             o.Cas = CalibratedAirspeed(o.Mach, air.Pressure);
 
-            var u = new ControlInputs();
             var flags = new FlightFlags();
             double fz = 0.0, thrust = 0.0;
             foreach (IForceModel model in _eom.Models)
             {
-                ForceMoment fm = model.Compute(s, u, air, ref flags);
+                ForceMoment fm = model.Compute(s, _lastControls, air, ref flags);
                 fz += fm.Force.Z;
                 if (model is F16Engine) thrust += fm.Force.X;
             }
