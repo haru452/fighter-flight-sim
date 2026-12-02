@@ -6,5 +6,6 @@ namespace FlightCore.Dynamics
         public bool AeroOutOfRange;
         public bool AtmosphereOutOfRange;
         public bool ControlClamped;   // a control command was limited to the actuator range
+        public bool EngineOutOfRange; // thrust table (altitude, Mach) or power level was clamped
     }
 }
