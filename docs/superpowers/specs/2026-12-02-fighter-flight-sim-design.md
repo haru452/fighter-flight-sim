@@ -48,7 +48,7 @@
 
 ## 3. 制約
 
-- **Unity 6 LTS** ＋ 新しい版の ML-Agents（Unity 6 向けの版）。Unity 2022.3 では古い ML-Agents（Release 20、Python 3.8〜3.10、古い PyTorch）しか使えず、更新も止まっていて新しい GPU にも対応しないため（6.14）。New Project2（2022.3）からコピーする資産は、Unity 6 で開いて確認する。VRChat 用のシェーダーは使えないことがあるので、標準のシェーダーに置き換える
+- **Unity 6（6000.6.11f1、既存の `ml-aircraft` プロジェクト）** ＋ 新しい版の ML-Agents（Unity 6 向けの版）。Unity 2022.3 では古い ML-Agents（Release 20、Python 3.8〜3.10、古い PyTorch）しか使えず、更新も止まっていて新しい GPU にも対応しないため（6.14）。New Project2（2022.3）からコピーする資産は、Unity 6 で開いて確認する。VRChat 用のシェーダーは使えないことがあるので、標準のシェーダーに置き換える
 - 作業は 1 人。デスクトップ PC で行う
 - 期限: 2027 年夏のインターン応募（目安 2027 年 7 月末に段階 4 まで）
 - 空力データは公開資料から自分で入力する（後述の出典）
@@ -105,13 +105,12 @@
 ### 6.1 全体の構成
 
 ```
-fighter-flight-sim/              ← git リポジトリ
-├─ unity/                        ← Unity プロジェクト
-│   └─ Assets/
-│       ├─ FlightCore/           ← 計算コア（純 C#、Unity に依存しない asmdef）
-│       ├─ FlightCore.Tests/     ← コアのテスト（EditMode）
-│       ├─ FlightSim/            ← Unity 側（表示・入力・HUD・CSV・カメラ）
-│       └─ AirCombat/            ← 空戦の環境（武器モデル・規則の AI・ML-Agents のエージェント・試合の管理）
+ml-aircraft/                     ← git リポジトリ＝Unity プロジェクトのルート（Packages/、ProjectSettings/ もここ）
+├─ Assets/
+│   ├─ FlightCore/               ← 計算コア（純 C#、Unity に依存しない asmdef）
+│   ├─ FlightCore.Tests/         ← コアのテスト（EditMode）
+│   ├─ FlightSim/                ← Unity 側（表示・入力・HUD・CSV・カメラ）
+│   └─ AirCombat/                ← 空戦の環境（武器モデル・規則の AI・ML-Agents のエージェント・試合の管理）
 ├─ headless/                     ← .NET コンソール。FlightCore のソースを共有して、画面なしでシナリオを回し CSV を出す（物理の検証用）
 ├─ scenarios/                    ← 比較用シナリオ（初期条件＋操縦入力の時系列、JSON）
 ├─ validation/                   ← Python: JSBSim で同じシナリオを回す・グラフ化・誤差計算
@@ -257,7 +256,7 @@ fighter-flight-sim/              ← git リポジトリ
 
 ### 6.14 細かい判断（設計者の判断。違えば直す）
 - **Unity と headless の結果の一致**: 完全一致（ビット単位）は求めない。トリムした水平飛行など安定したシナリオで、主要な値の差が十分小さい（例: 60 秒後の高度差 0.01 m 以下）ことをテストで確かめる。激しい機動では小さな差が時間とともに大きくなるので、このテストには使わない。
-- **Unity の版を 6 LTS にする**: ML-Agents の新しい版が使え、新しい GPU で学習でき、更新も続いているため。資産のコピーの手間は少し増える。
+- **Unity の版を 6（6000.6.11f1）にする**: ML-Agents の新しい版が使え、新しい GPU で学習でき、更新も続いているため。資産のコピーの手間は少し増える。
 - **使う空力データの表**: Stevens & Lewis の縮めた表（6.7）。
 - **学習の評価の決め方**: 6.11 の「基準の敵・引き分け・信頼区間」。
 - **CI**: GitHub Actions では `headless` 側で `dotnet test` を回し、FlightCore のテストを実行する。Unity の EditMode テストと学習は手元でだけ回す。

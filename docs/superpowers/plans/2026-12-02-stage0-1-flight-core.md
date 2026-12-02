@@ -6,7 +6,7 @@
 
 **Architecture:** 計算コア `FlightCore`（純 C#、double、自前のベクトル型）を Unity の asmdef（`noEngineReferences: true`）に置き、同じソースを .NET 8 の headless プロジェクトからも読み込む。テストと CI は headless 側の `dotnet test`。JSBSim との比較は Python で、headless が出した CSV と並べる。Unity 側は表示・入力・記録だけを担当する。
 
-**Tech Stack:** Unity 6 LTS（6000.0 系）、C# 9、.NET 8 SDK、xUnit、Python 3.11、`jsbsim`（pip）、numpy、pandas、matplotlib、pytest、GitHub Actions
+**Tech Stack:** Unity 6（6000.6.11f1。ML-Agents 4.1.0 の対象は 6000.0 以上。Task 1 Step 6 で動作を確かめる）、C# 9、.NET 8 SDK、xUnit、Python 3.11、`jsbsim`（pip）、numpy、pandas、matplotlib、pytest、GitHub Actions
 
 **Spec:** `docs/superpowers/specs/2026-12-02-fighter-flight-sim-design.md`（特に 5 章、6.1〜6.8、6.14）
 
@@ -40,26 +40,26 @@
 ## ファイル構成
 
 ```
-fighter-flight-sim/
+ml-aircraft/                                ← git リポジトリ＝Unity プロジェクトのルート（Packages/、ProjectSettings/ もここ）
 ├─ .github/workflows/test.yml
-├─ unity/                                   ← Unity 6 プロジェクト
-│   └─ Assets/
-│       ├─ StreamingAssets/FlightData/f16/  ← 空力・推力の CSV（Unity と headless の両方が読む）
-│       ├─ FlightCore/
-│       │   ├─ FlightCore.asmdef
-│       │   ├─ Math/Vec3.cs, Quat.cs
-│       │   ├─ Units.cs
-│       │   ├─ Atmosphere/IAtmosphere.cs, Isa1976.cs, StevensLewisAtmosphere.cs
-│       │   ├─ Tables/Table1D.cs, Table2D.cs, CsvTable.cs
-│       │   ├─ Aircraft/F16Data.cs, F16Aero.cs, F16Engine.cs, MassProperties.cs
-│       │   ├─ Dynamics/AircraftState.cs, ControlInputs.cs, IForceModel.cs, EquationsOfMotion.cs, Rk4.cs, Simulation.cs
-│       │   ├─ Trim/TrimSolver.cs
-│       │   └─ Scenario/Scenario.cs, CsvLog.cs
-│       ├─ FlightCore.Tests/                ← Unity の EditMode テスト（座標変換と Unity/headless の一致だけ）
-│       └─ FlightSim/                       ← MonoBehaviour 群
+├─ .gitignore
+├─ Assets/
+│   ├─ StreamingAssets/FlightData/f16/      ← 空力・推力の CSV（Unity と headless の両方が読む）
+│   ├─ FlightCore/
+│   │   ├─ FlightCore.asmdef
+│   │   ├─ Math/Vec3.cs, Quat.cs
+│   │   ├─ Units.cs
+│   │   ├─ Atmosphere/IAtmosphere.cs, Isa1976.cs, StevensLewisAtmosphere.cs
+│   │   ├─ Tables/Table1D.cs, Table2D.cs, CsvTable.cs
+│   │   ├─ Aircraft/F16Data.cs, F16Aero.cs, F16Engine.cs, MassProperties.cs
+│   │   ├─ Dynamics/AircraftState.cs, ControlInputs.cs, IForceModel.cs, EquationsOfMotion.cs, Rk4.cs, Simulation.cs
+│   │   ├─ Trim/TrimSolver.cs
+│   │   └─ Scenario/Scenario.cs, CsvLog.cs
+│   ├─ FlightCore.Tests/                    ← Unity の EditMode テスト（座標変換と Unity/headless の一致だけ）
+│   └─ FlightSim/                           ← MonoBehaviour 群
 ├─ headless/
 │   ├─ FlightCore.Headless.sln
-│   ├─ FlightCore.Lib/FlightCore.Lib.csproj    ← ../../unity/Assets/FlightCore/**/*.cs をリンク
+│   ├─ FlightCore.Lib/FlightCore.Lib.csproj    ← ../../Assets/FlightCore/**/*.cs をリンク
 │   ├─ FlightCore.Cli/                          ← シナリオ → CSV
 │   └─ FlightCore.UnitTests/                    ← xUnit（ほとんどのテストはここ）
 ├─ scenarios/*.json
@@ -76,22 +76,23 @@ fighter-flight-sim/
 ### Task 1: リポジトリの土台と CI
 
 **Files:**
-- Create: `unity/`（Unity Hub で Unity 6 LTS の 3D（URP）テンプレートから作る）
-- Create: `unity/Assets/FlightCore/FlightCore.asmdef`（`"noEngineReferences": true`）
+- 済み: Unity プロジェクト（`ml-aircraft/`、6000.6.11f1、URP＋Input System のテンプレート）。リポジトリのルートがそのまま Unity プロジェクトのルート
+- 済み: `.gitignore`（Unity・.NET・Python の標準のもの）
+- Create: `Assets/FlightCore/FlightCore.asmdef`（`"noEngineReferences": true`）
 - Create: `headless/FlightCore.Headless.sln`、3 つの csproj（`net8.0`、`LangVersion 9.0`、`Nullable disable`）
-- Create: `.github/workflows/test.yml`、`.gitignore`（Unity と .NET の標準のもの）
+- Create: `.github/workflows/test.yml`
 - Test: `headless/FlightCore.UnitTests/SmokeTests.cs`
 
 **Interfaces:**
-- Produces: `FlightCore.Lib.csproj` に `<Compile Include="../../unity/Assets/FlightCore/**/*.cs" />`。以後のタスクは `unity/Assets/FlightCore/` にファイルを足せば、両方でビルドされる
+- Produces: `FlightCore.Lib.csproj` に `<Compile Include="../../Assets/FlightCore/**/*.cs" />`。以後のタスクは `Assets/FlightCore/` にファイルを足せば、両方でビルドされる
 - Produces: 名前空間 `FlightCore`（下位は `FlightCore.Math` など、フォルダ名どおり）
 
 - [ ] **Step 1:** `SmokeTests.Core_assembly_loads` を書く。`Assert.Equal("FlightCore", typeof(FlightCore.CoreInfo).Namespace)`
 - [ ] **Step 2:** `dotnet test headless/FlightCore.Headless.sln` → `CoreInfo` がないので失敗する
-- [ ] **Step 3:** `unity/Assets/FlightCore/CoreInfo.cs` に `public static class CoreInfo { public const string Version = "0.1.0"; }`
+- [ ] **Step 3:** `Assets/FlightCore/CoreInfo.cs` に `public static class CoreInfo { public const string Version = "0.1.0"; }`
 - [ ] **Step 4:** `dotnet test` → PASS。Unity で開いてコンパイルエラーがないことを確認する
 - [ ] **Step 5:** `test.yml` に「ubuntu-latest、`actions/setup-dotnet` で 8.0.x、`dotnet test headless/FlightCore.Headless.sln`」を書く
-- [ ] **Step 6:** ML-Agents の確認だけ別にしておく。Python 3.10 の venv に、Unity 6 に合う版の `mlagents` を入れる。Unity 側にも同じ版のパッケージを入れ、付属のサンプル 3DBall が学習することを確かめる。結果を `docs/notes/mlagents-check.md` に残す（版、1 秒あたりのステップ数、CPU・GPU）。確認が済んだらパッケージは外してよい
+- [ ] **Step 6:** ML-Agents の確認だけ別にしておく。Python 3.10 の venv に、Unity 6 に合う版の `mlagents` を入れる（手元の `../ml-agents` は 4.1.0）。Unity 側にも同じ版のパッケージを入れ、付属のサンプル 3DBall が学習することを確かめる。結果を `docs/notes/mlagents-check.md` に残す（版、1 秒あたりのステップ数、CPU・GPU）。確認が済んだらパッケージは外してよい
 - [ ] **Step 7:** コミット `feat: add repo skeleton with shared FlightCore and CI`。GitHub に新しいリポジトリを作って push し、Actions が緑になることを確認する
 
 ### Task 2: ベクトルと四元数
@@ -147,7 +148,7 @@ fighter-flight-sim/
 
 **Files:**
 - Create: `FlightCore/Tables/Table1D.cs`、`Table2D.cs`、`CsvTable.cs`
-- Create: `unity/Assets/StreamingAssets/FlightData/f16/*.csv`。教科書の付録の表を 1 表 1 ファイル、元の単位（度・無次元係数・lbf）で書き、先頭行に軸の値を入れる。ファイル名は教科書の関数名に合わせる: `cx.csv`、`cz.csv`、`cm.csv`、`cl.csv`、`cn.csv`、`dlda.csv`、`dldr.csv`、`dnda.csv`、`dndr.csv`、`damp.csv`、`thrust_idle.csv`、`thrust_mil.csv`、`thrust_max.csv`
+- Create: `Assets/StreamingAssets/FlightData/f16/*.csv`。教科書の付録の表を 1 表 1 ファイル、元の単位（度・無次元係数・lbf）で書き、先頭行に軸の値を入れる。ファイル名は教科書の関数名に合わせる: `cx.csv`、`cz.csv`、`cm.csv`、`cl.csv`、`cn.csv`、`dlda.csv`、`dldr.csv`、`dnda.csv`、`dndr.csv`、`damp.csv`、`thrust_idle.csv`、`thrust_mil.csv`、`thrust_max.csv`
 - Create: `FlightCore/Aircraft/F16Data.cs`
 - Test: `headless/FlightCore.UnitTests/TableTests.cs`
 
@@ -324,10 +325,10 @@ fighter-flight-sim/
 ### Task 12: Unity 側（表示・入力・デバッグ表示・CSV・カメラ）
 
 **Files:**
-- Create: `unity/Assets/FlightSim/CoordinateBridge.cs`、`FlightSimRunner.cs`、`PilotInput.cs`、`DebugOverlay.cs`、`CsvRecorder.cs`、`ChaseCamera.cs`、`CockpitCamera.cs`、`FlightSim.asmdef`
-- Create: `unity/Assets/FlightSim/Input/FlightControls.inputactions`
-- Create: `unity/Assets/Scenes/FlightTest.unity`
-- Test: `unity/Assets/FlightCore.Tests/CoordinateBridgeTests.cs`、`UnityHeadlessAgreementTests.cs`（EditMode）
+- Create: `Assets/FlightSim/CoordinateBridge.cs`、`FlightSimRunner.cs`、`PilotInput.cs`、`DebugOverlay.cs`、`CsvRecorder.cs`、`ChaseCamera.cs`、`CockpitCamera.cs`、`FlightSim.asmdef`
+- Create: `Assets/FlightSim/Input/FlightControls.inputactions`
+- Create: `Assets/Scenes/FlightTest.unity`
+- Test: `Assets/FlightCore.Tests/CoordinateBridgeTests.cs`、`UnityHeadlessAgreementTests.cs`（EditMode）
 
 **Interfaces:**
 - Consumes: `SimulationFactory.CreateF16`、`Simulation.Step`、`Simulation.Outputs`、`F16Data.Load`、`TrimSolver.SteadyLevel`

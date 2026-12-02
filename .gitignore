@@ -1,0 +1,49 @@
+# Unity
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+crashlytics-buildid.txt
+*.apk
+*.aab
+*.unitypackage
+/Assets/StreamingAssets/aa/*
+
+# Unity-generated IDE files (root only; headless/ has its own csproj/sln)
+/*.csproj
+/*.sln
+/*.slnx
+/*.suo
+/*.user
+/.vs/
+/.idea/
+/.vscode/
+
+# .NET (headless)
+bin/
+obj/
+TestResults/
+
+# Python (validation / training)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+/training/results/
+
+# Claude Code session logs
+.claude/
+
+# OS
+.DS_Store
+Thumbs.db
