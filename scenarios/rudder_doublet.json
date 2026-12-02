@@ -1,7 +1,7 @@
 {
   "name": "rudder_doublet",
   "atmosphere": "isa1976",
-  "xcg": 0.35,
+  "xcg": 0.30,
   "trim": { "tasMps": 150.0, "altitudeM": 3000.0 },
   "durationS": 30.0,
   "inputs": [
