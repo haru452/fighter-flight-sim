@@ -35,6 +35,10 @@ namespace FlightCore.Dynamics
         private readonly bool _hasEngine;
 
         public double Gravity { get; }
+        public MassProperties Mass => _m;
+        public IAtmosphere Atmosphere => _atm;
+        /// <summary>The force models in evaluation order (do not modify).</summary>
+        public IForceModel[] Models => _models;
 
         public EquationsOfMotion(MassProperties m, IAtmosphere atm, params IForceModel[] models)
             : this(m, atm, StandardGravity, models)
