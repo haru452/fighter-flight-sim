@@ -74,6 +74,8 @@ namespace FlightCore.UnitTests
 
         // Expected values come from an independent Python implementation of the book build-up:
         // scratchpad/task5/crosscheck.py (reads the CSVs, own bilinear interpolation).
+        // (Cl re-computed after cl.csv rows alpha 15..25 were corrected to the textbook values in Task 6;
+        //  base cl(alpha,|beta|) is now 0.024116269, Cl 0.057958217.)
         // State: VT=500 ft/s, alpha=0.5 rad (28.6479 deg), beta=-0.2 rad (-11.4592 deg),
         // P=0.7, Q=-0.8, R=0.9, el=20, ail=-15, rud=-20 deg, xcg=0.4.
         // Intermediates: CZ(alpha)=-1.843716, cx(a,el)=0.057403, cm(a,el)=-0.112035,
@@ -95,7 +97,7 @@ namespace FlightCore.UnitTests
             Assert.Equal(0.042471907032115994, c.CX, 6);
             Assert.Equal(0.18266549852771624, c.CY, 6);
             Assert.Equal(-1.6613130171232102, c.CZ, 6);
-            Assert.Equal(0.05892731837601121, c.Cl, 6);
+            Assert.Equal(0.057958217058517426, c.Cl, 6);
             Assert.Equal(0.026688345307853828, c.Cm, 6);
             Assert.Equal(-0.0011420203097827837, c.Cn, 6);
         }
@@ -115,7 +117,7 @@ namespace FlightCore.UnitTests
             Assert.Equal(qS * 0.042471907032115994, fm.Force.X, 3);
             Assert.Equal(qS * -1.6613130171232102, fm.Force.Z, 3);
             Assert.Equal(qS * m.ChordM * 0.026688345307853828, fm.Moment.Y, 3);
-            Assert.Equal(qS * m.SpanM * 0.05892731837601121, fm.Moment.X, 3);
+            Assert.Equal(qS * m.SpanM * 0.057958217058517426, fm.Moment.X, 3);
         }
 
         [Fact]
