@@ -1,0 +1,10 @@
+# Source: Stevens & Lewis, Aircraft Control and Simulation, F-16 model (Appendix tables).
+# Transcribed via AeroBenchVVPython (stanleybak), numbers only.
+# rows=altitude[ft], columns=Mach, values lbf
+label,0,0.2,0.4,0.6,0.8,1
+0,20000,21420,22700,24240,26070,28886
+10000,15000,15700,16860,18910,21075,23319
+20000,10800,11225,12250,13760,15975,18300
+30000,7000,7323,8154,9285,11115,13484
+40000,4000,4435,5000,5700,6860,8642
+50000,2500,2600,2835,3215,3950,5057
