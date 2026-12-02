@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-02-fighter-flight-sim-design.md`（特に 5 章、6.1〜6.8、6.14）
 
+**実行方法（本人の決定）:** superpowers:subagent-driven-development で進める。
+
 **この計画の範囲:** 設計書の「準備（2026-12〜2027-01）」と「段階 1（2027-01〜03）」だけ。段階 2（オートパイロット）以降の計画は、段階 1 が終わったときに別に書く。
 
 ## Global Constraints
