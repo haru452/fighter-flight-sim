@@ -136,8 +136,25 @@ namespace FlightCore.UnitTests
             var aero = Make(0.35);
             var s = StateAt(100.0, 0.1, 40.0 * Units.DegToRad, Vec3Zero());
             var flags = new FlightFlags();
-            aero.Compute(s, new ControlInputs(), Air(1.225), ref flags);
+            var fm = aero.Compute(s, new ControlInputs(), Air(1.225), ref flags);
             Assert.True(flags.AeroOutOfRange);
+            foreach (double x in new[] { fm.Force.X, fm.Force.Y, fm.Force.Z, fm.Moment.X, fm.Moment.Y, fm.Moment.Z })
+                Assert.False(double.IsNaN(x) || double.IsInfinity(x));
+        }
+
+        [Fact]
+        public void Over_limit_elevator_is_clamped_and_flagged()
+        {
+            var aero = Make(0.35);
+            var s = StateAt(150.0, 0.1, 0.0, Vec3Zero());
+            var f1 = new FlightFlags();
+            var over = aero.Compute(s, new ControlInputs { ElevatorRad = 40.0 * Units.DegToRad }, Air(1.225), ref f1);
+            var f2 = new FlightFlags();
+            var lim = aero.Compute(s, new ControlInputs { ElevatorRad = 25.0 * Units.DegToRad }, Air(1.225), ref f2);
+            Assert.True(f1.ControlClamped);
+            Assert.False(f2.ControlClamped);
+            Assert.Equal(lim.Force.Z, over.Force.Z, 9);
+            Assert.Equal(lim.Moment.Y, over.Moment.Y, 9);
         }
 
         [Fact]

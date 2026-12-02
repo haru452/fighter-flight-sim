@@ -17,6 +17,8 @@ namespace FlightCore.Aircraft
     /// the book (we do not have it; see docs/notes/stevens-lewis-f16-model.md).
     /// Force = qS (CX, CY, CZ); Moment = (qSb Cl, qSc Cm, qSb Cn). Table angles are in degrees.
     /// Out-of-table lookups are clamped by the tables; any clamp, or |beta| above 30 deg, sets AeroOutOfRange.
+    /// Surface commands are limited to the actuator range (ControlInputs.Clamped) before use; this is a physical
+    /// limit, not a hidden correction, and FlightFlags.ControlClamped is set when it changed anything.
     /// </summary>
     public class F16Aero : IForceModel
     {
@@ -42,7 +44,10 @@ namespace FlightCore.Aircraft
             double beta = vt > 0.0 ? System.Math.Asin(Clamp(v.Y / vt, -1.0, 1.0)) : 0.0;
 
             bool oor;
-            AeroCoefficients c = Coefficients(alpha, beta, vt, s.OmegaBody, u.Clamped(), _m.XcgFraction, out oor);
+            ControlInputs uc = u.Clamped();
+            if (uc.Throttle != u.Throttle || uc.ElevatorRad != u.ElevatorRad ||
+                uc.AileronRad != u.AileronRad || uc.RudderRad != u.RudderRad) flags.ControlClamped = true;
+            AeroCoefficients c = Coefficients(alpha, beta, vt, s.OmegaBody, uc, _m.XcgFraction, out oor);
             if (oor) flags.AeroOutOfRange = true;
 
             double qS = 0.5 * air.Density * vt * vt * _m.WingAreaM2;
@@ -86,17 +91,24 @@ namespace FlightCore.Aircraft
 
             if (vtMs > MinSpeedForDampingMs)
             {
-                var dv = new double[9];
-                for (int i = 0; i < 9; i++) { dv[i] = _d.Damp[i].Eval(a, out cl); any |= cl; }
+                double cxq = _d.Damp[0].Eval(a, out cl); any |= cl;
+                double cyr = _d.Damp[1].Eval(a, out cl); any |= cl;
+                double cyp = _d.Damp[2].Eval(a, out cl); any |= cl;
+                double czq = _d.Damp[3].Eval(a, out cl); any |= cl;
+                double clr = _d.Damp[4].Eval(a, out cl); any |= cl;
+                double clp = _d.Damp[5].Eval(a, out cl); any |= cl;
+                double cmq = _d.Damp[6].Eval(a, out cl); any |= cl;
+                double cnr = _d.Damp[7].Eval(a, out cl); any |= cl;
+                double cnp = _d.Damp[8].Eval(a, out cl); any |= cl;
                 double pitch = _m.ChordM * omega.Y / (2.0 * vtMs);
                 double roll = _m.SpanM * omega.X / (2.0 * vtMs);
                 double yaw = _m.SpanM * omega.Z / (2.0 * vtMs);
-                cX += dv[0] * pitch;                    // CXq
-                cy += dv[1] * yaw + dv[2] * roll;       // CYr, CYp
-                cz += dv[3] * pitch;                    // CZq
-                cL += dv[4] * yaw + dv[5] * roll;       // Clr, Clp
-                cM += dv[6] * pitch;                    // Cmq
-                cN += dv[7] * yaw + dv[8] * roll;       // Cnr, Cnp
+                cX += cxq * pitch;                    // CXq
+                cy += cyr * yaw + cyp * roll;       // CYr, CYp
+                cz += czq * pitch;                    // CZq
+                cL += clr * yaw + clp * roll;       // Clr, Clp
+                cM += cmq * pitch;                    // Cmq
+                cN += cnr * yaw + cnp * roll;       // Cnr, Cnp
             }
 
             double dx = _m.XcgRefFraction - xcg;
