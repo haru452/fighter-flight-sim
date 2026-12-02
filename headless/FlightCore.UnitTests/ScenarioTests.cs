@@ -13,6 +13,81 @@ namespace FlightCore.UnitTests
             "  \"durationS\": 30.0," +
             "  \"inputs\": [ { \"t\": 1.0, \"elevatorDeg\": -1.0 } ] }";
 
+        // The brief's example uses xcg 0.35 (statically unstable); run-based tests use the stable 0.30 variant.
+        private static readonly string Stable = Example.Replace("0.35", "0.30");
+
+        private static string FindScenarioDir()
+        {
+            var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null)
+            {
+                string cand = System.IO.Path.Combine(dir.FullName, "scenarios");
+                if (System.IO.Directory.Exists(cand)) return cand;
+                dir = dir.Parent;
+            }
+            throw new System.IO.DirectoryNotFoundException("scenarios dir not found");
+        }
+
+        [Fact]
+        public void Shipped_scenarios_parse_and_run_flag_free_for_full_duration()
+        {
+            string[] files = System.IO.Directory.GetFiles(FindScenarioDir(), "*.json");
+            Assert.Equal(5, files.Length);
+            var data = StevensLewisCheckCase.LoadData();
+            foreach (string f in files)
+            {
+                Scenario sc = Scenario.Parse(System.IO.File.ReadAllText(f));
+                Assert.Equal(0.30, sc.Xcg);
+                Assert.Equal(30.0, sc.DurationS);
+                string[] lines = ScenarioRunner.RunToCsv(sc, data).Split('\n');
+                Assert.Equal(3001 + 2, lines.Length);
+                for (int i = 1; i <= 3001; i++)
+                {
+                    string[] c = lines[i].Split(',');
+                    Assert.True(c[24] == "0", f + " row " + (i - 1) + " flags " + c[24]);
+                    Assert.All(c, x => Assert.True(double.IsFinite(double.Parse(x, System.Globalization.CultureInfo.InvariantCulture))));
+                }
+            }
+        }
+
+        [Fact]
+        public void All_deltas_hold_missing_fields_keep_previous_and_inputs_are_sorted()
+        {
+            // deliberately unsorted; second entry (t=1) only gives some fields, the t=2 entry gives only aileron
+            string json = "{\"trim\":{\"tasMps\":150,\"altitudeM\":3000},\"xcg\":0.30,\"durationS\":3," +
+                "\"inputs\":[{\"t\":2.0,\"aileronDeg\":5.0},{\"t\":1.0,\"rudderDeg\":2.0,\"throttle\":0.05,\"elevatorDeg\":-1.0}]}";
+            Scenario sc = Scenario.Parse(json);
+            Assert.Equal(1.0, sc.Inputs[0].T);
+            string[] rows = ScenarioRunner.RunToCsv(sc, StevensLewisCheckCase.LoadData()).Split('\n');
+            string[] h = CsvLog.Header.Split(',');
+            Func<int, string, double> at = (row, col) => Row(rows[row + 1])[Array.IndexOf(h, col)];
+            double d2r = System.Math.PI / 180.0;
+            Assert.Equal(0.0, at(99, "rudder"));
+            Assert.Equal(2.0 * d2r, at(100, "rudder"), 12);
+            Assert.Equal(at(0, "throttle") + 0.05, at(100, "throttle"), 12);
+            Assert.Equal(0.0, at(199, "aileron"));
+            Assert.Equal(5.0 * d2r, at(200, "aileron"), 12);
+            // earlier fields keep their delta after the t=2 entry
+            Assert.Equal(2.0 * d2r, at(300, "rudder"), 12);
+            Assert.Equal(at(0, "throttle") + 0.05, at(300, "throttle"), 12);
+            Assert.Equal(at(0, "elevator") - d2r, at(300, "elevator"), 12);
+        }
+
+        [Fact]
+        public void Unknown_keys_are_parse_errors()
+        {
+            Assert.Throws<FormatException>(() => Scenario.Parse(Example.Replace("elevatorDeg", "elevatorDegg")));
+            Assert.Throws<FormatException>(() => Scenario.Parse(Example.Replace("\"xcg\"", "\"xcgg\"")));
+            Assert.Throws<FormatException>(() => Scenario.Parse(Example.Replace("tasMps", "tas")));
+        }
+
+        [Fact]
+        public void Duration_is_limited()
+        {
+            Assert.Throws<FormatException>(() => Scenario.Parse(Example.Replace("30.0", "1e12")));
+            Assert.Throws<FormatException>(() => Scenario.Parse(Example.Replace("30.0", "-1")));
+        }
+
         [Fact]
         public void Parses_example_scenario()
         {
@@ -45,7 +120,7 @@ namespace FlightCore.UnitTests
         [Fact]
         public void Csv_has_one_row_per_step()
         {
-            string csv = ScenarioRunner.RunToCsv(Scenario.Parse(Example), StevensLewisCheckCase.LoadData());
+            string csv = ScenarioRunner.RunToCsv(Scenario.Parse(Stable), StevensLewisCheckCase.LoadData());
             string[] lines = csv.Split('\n');
             Assert.Equal("", lines[lines.Length - 1]); // trailing newline
             Assert.Equal(3001 + 1 + 1, lines.Length);
@@ -60,8 +135,8 @@ namespace FlightCore.UnitTests
         public void Same_scenario_twice_gives_identical_csv()
         {
             var data = StevensLewisCheckCase.LoadData();
-            string a = ScenarioRunner.RunToCsv(Scenario.Parse(Example), data);
-            string b = ScenarioRunner.RunToCsv(Scenario.Parse(Example), data);
+            string a = ScenarioRunner.RunToCsv(Scenario.Parse(Stable), data);
+            string b = ScenarioRunner.RunToCsv(Scenario.Parse(Stable), data);
             Assert.Equal(a, b);
             Assert.True(System.Text.Encoding.UTF8.GetBytes(a).SequenceEqual(System.Text.Encoding.UTF8.GetBytes(b)));
         }
@@ -69,7 +144,7 @@ namespace FlightCore.UnitTests
         [Fact]
         public void Input_is_a_delta_from_trim_and_holds_until_next_entry()
         {
-            string json = Example.Replace("\"durationS\": 30.0", "\"durationS\": 3.0");
+            string json = Stable.Replace("\"durationS\": 30.0", "\"durationS\": 3.0");
             string[] rows = ScenarioRunner.RunToCsv(Scenario.Parse(json), StevensLewisCheckCase.LoadData()).Split('\n');
             double[] r0 = Row(rows[1]), r99 = Row(rows[100]), r100 = Row(rows[101]), r300 = Row(rows[301]);
             int el = Array.IndexOf(CsvLog.Header.Split(','), "elevator");

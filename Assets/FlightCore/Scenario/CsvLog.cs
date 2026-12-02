@@ -10,6 +10,10 @@ namespace FlightCore.Scenarios
     /// tas [m/s], mach, alpha beta [rad], nz [g, load factor], thrust [N], throttle [0..1],
     /// elevator aileron rudder [rad], power [0..100], flags [integer bitmask].
     /// flags: 1 = AeroOutOfRange, 2 = AtmosphereOutOfRange, 4 = ControlClamped, 8 = EngineOutOfRange.
+    /// Row convention: row k = state at t_k = k*0.01 s plus the command for step k (throttle/elevator/aileron/rudder as
+    /// commanded, before clamping); that command is applied by the step that produces row k+1, so the last row's command
+    /// is never applied. nz and thrust are evaluated with that same command. flags on row k come from the step that
+    /// produced the state (row 0: 0).
     /// Format: InvariantCulture, round-trippable doubles ("R"), "\n" line endings (also after the last row), and t
     /// printed from the integer step count with 2 decimals, so the text is deterministic across runs and OSes.
     /// </summary>
