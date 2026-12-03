@@ -13,12 +13,14 @@ namespace FlightSim
         [SerializeField] private InputActionAsset actions;
 
         private InputActionMap _map;
-        private InputAction _pitch, _roll, _yaw, _throttle, _record, _camera, _reset;
+        private InputAction _pitch, _roll, _yaw, _throttle, _record, _camera, _reset, _pitchTrim;
 
         public float Pitch { get { return Read(_pitch); } }
         public float Roll { get { return Read(_roll); } }
         public float Yaw { get { return Read(_yaw); } }
         public float ThrottleRate { get { return Read(_throttle); } }
+        /// <summary>Pitch trim rate input, + = trim nose up ([ key / d-pad down).</summary>
+        public float PitchTrim { get { return Read(_pitchTrim); } }
         public bool RecordTogglePressed { get { return Pressed(_record); } }
         public bool CameraSwitchPressed { get { return Pressed(_camera); } }
         public bool ResetPressed { get { return Pressed(_reset); } }
@@ -38,6 +40,7 @@ namespace FlightSim
             _record = _map.FindAction("ToggleRecord", true);
             _camera = _map.FindAction("SwitchCamera", true);
             _reset = _map.FindAction("ResetFlight", true);
+            _pitchTrim = _map.FindAction("PitchTrim", false);
             _map.Enable();
         }
 

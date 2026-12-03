@@ -1,6 +1,7 @@
 using System.Text;
 using FlightCore;
 using FlightCore.Dynamics;
+using FlightCore.Math;
 using UnityEngine;
 
 namespace FlightSim
@@ -21,6 +22,8 @@ namespace FlightSim
         private readonly StringBuilder _sb = new StringBuilder(1024);
         private GUIStyle _style;
         private GUIStyle _alert;
+        private GUIStyle _hud;
+        private GUIStyle _hudSmall;
 
         private void OnGUI()
         {
@@ -49,12 +52,21 @@ namespace FlightSim
             Line("CAS", Fmt(o.Cas * MpsToKt, "F0") + " kt");
             Line("Mach", Fmt(o.Mach, "F3"));
             Line("Altitude", Fmt(o.AltitudeM, "F0") + " m  (" + Fmt(o.AltitudeM * MToFt, "F0") + " ft)");
+            Vec3 ned = session.Sim.State.PositionNed;
+            Line("North/East", Fmt(ned.X / 1000.0, "F2") + " / " + Fmt(ned.Y / 1000.0, "F2") + " km");
             Line("Alpha", Deg(o.AlphaRad), f.AeroOutOfRange);
             Line("Beta", Deg(o.BetaRad), f.AeroOutOfRange);
             Line("G (nz)", Fmt(o.LoadFactorG, "F2"));
             Line("Thrust", Fmt(o.ThrustN / 1000.0, "F1") + " kN", f.EngineOutOfRange);
             Line("Throttle", Fmt(u.Throttle * 100.0, "F0") + " %   power " + Fmt(session.Sim.State.PowerLevel, "F0") + " %");
-            Line("Elevator", Deg(u.ElevatorRad));
+            double trimEl = runner.PitchTrim != null ? runner.PitchTrim.Apply(session.TrimControls).ElevatorRad
+                                                     : session.TrimControls.ElevatorRad;
+            Line("Elevator", Deg(u.ElevatorRad) + "  (trim " + Deg(trimEl) + ",  [ ] to trim)");
+            PilotInput p = runner.Pilot;
+            if (p != null)
+                Line("Stick raw P/R/Y/Thr", Fmt(p.Pitch, "F3") + " / " + Fmt(p.Roll, "F3") + " / " + Fmt(p.Yaw, "F3")
+                     + " / " + Fmt(p.ThrottleRate, "F3"));
+            Line("Devices", DeviceNames());
             Line("Aileron", Deg(u.AileronRad));
             Line("Rudder", Deg(u.RudderRad));
             Line("Roll/Pitch/Yaw", Deg(o.Phi) + " / " + Deg(o.Theta) + " / " + Deg(o.Psi));
@@ -64,15 +76,44 @@ namespace FlightSim
                 : "REC off").Append("   camera: ").Append(runner.CockpitView ? "cockpit" : "chase").Append('\n');
             if (runner.LastSavedPath != null) _sb.Append("saved: ").Append(runner.LastSavedPath).Append('\n');
             _sb.Append("<size=").Append(fontSize - 3).Append(">W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl throttle  ")
-               .Append("R record  C camera  Backspace reset</size>");
+               .Append("[ ] pitch trim  R record  C camera  Backspace reset</size>");
 
-            GUI.Box(new Rect(6, 6, 470, 30 + 22 * 17), GUIContent.none);
-            GUI.Label(new Rect(14, 10, 460, 22 * 17 + 20), _sb.ToString(), _style);
+            GUI.Box(new Rect(6, 6, 470, 30 + 22 * 20), GUIContent.none);
+            GUI.Label(new Rect(14, 10, 460, 22 * 20 + 20), _sb.ToString(), _style);
 
             string flags = FlagText(f);
+            DrawHud(o);
             if (flags != null) GUI.Label(new Rect(490, 10, 700, 40), "DATA OUT OF RANGE: " + flags, _alert);
             if (f.ControlClamped)
                 GUI.Label(new Rect(490, 40, 700, 30), "<color=orange>control command clamped to actuator limit</color>", _style);
+        }
+
+        /// <summary>
+        /// Large HUD-style read-outs either side of the screen centre: airspeed (left) and altitude (right), so they can
+        /// be read at a glance in both camera views without the debug list.
+        /// </summary>
+        private void DrawHud(FlightOutputs o)
+        {
+            if (_hud == null)
+            {
+                _hud = new GUIStyle(GUI.skin.label) { fontSize = 34, fontStyle = FontStyle.Bold, richText = true };
+                _hud.normal.textColor = new Color(0.55f, 1f, 0.55f);
+                _hudSmall = new GUIStyle(_hud) { fontSize = 18, fontStyle = FontStyle.Normal };
+            }
+            float cy = Screen.height * 0.5f;
+            float left = Screen.width * 0.5f - 360f;
+            float right = Screen.width * 0.5f + 200f;
+
+            _hud.alignment = TextAnchor.MiddleRight;
+            _hudSmall.alignment = TextAnchor.UpperRight;
+            GUI.Label(new Rect(left, cy - 25, 160, 50), Fmt(o.Tas * MpsToKt, "F0"), _hud);
+            GUI.Label(new Rect(left, cy + 22, 160, 60),
+                      "kt TAS\n" + Fmt(o.Tas, "F0") + " m/s   M " + Fmt(o.Mach, "F2"), _hudSmall);
+
+            _hud.alignment = TextAnchor.MiddleLeft;
+            _hudSmall.alignment = TextAnchor.UpperLeft;
+            GUI.Label(new Rect(right, cy - 25, 200, 50), Fmt(o.AltitudeM, "F0"), _hud);
+            GUI.Label(new Rect(right, cy + 22, 200, 60), "m ALT\nG " + Fmt(o.LoadFactorG, "F1"), _hudSmall);
         }
 
         private void Line(string label, string value, bool red = false)
@@ -91,6 +132,17 @@ namespace FlightSim
             if (f.AtmosphereOutOfRange) parts.Append("atmosphere ");
             if (f.EngineOutOfRange) parts.Append("engine table ");
             return parts.ToString().TrimEnd();
+        }
+
+        private static string DeviceNames()
+        {
+            var sb = new StringBuilder();
+            foreach (UnityEngine.InputSystem.InputDevice d in UnityEngine.InputSystem.InputSystem.devices)
+            {
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append(d.displayName ?? d.name);
+            }
+            return sb.ToString();
         }
 
         private static string Deg(double rad)

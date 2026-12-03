@@ -25,10 +25,30 @@ namespace FlightSim
         [SerializeField] private double startTasMps = 150.0;
         [SerializeField] private double startAltitudeM = 3000.0;
 
+        [Header("Stick feel (cockpit side only; see StickShaping)")]
+        [Tooltip("Stick travel per second while a key/axis is pushed outward (2 = full in 0.5 s)")]
+        [SerializeField] private double stickRampPerSecond = 2.0;
+        [Tooltip("Stick travel per second back toward centre")]
+        [SerializeField] private double stickReturnPerSecond = 4.0;
+        [Tooltip("0 = linear, 1 = cubic: higher gives finer control near centre")]
+        [SerializeField, Range(0f, 1f)] private float stickExpo = 0.5f;
+        [SerializeField, Range(0f, 1f)] private float pitchAuthority = 0.5f;
+        [SerializeField, Range(0f, 1f)] private float rollAuthority = 0.6f;
+        [SerializeField, Range(0f, 1f)] private float yawAuthority = 0.4f;
+
+        [Tooltip("Pitch trim speed while the trim key is held, deg/s")]
+        [SerializeField] private double pitchTrimDegPerSecond = 0.5;
+
+        private StickShaping _pitchAxis, _rollAxis, _yawAxis;
+        private PitchTrim _pitchTrim;
+        public PitchTrim PitchTrim { get { return _pitchTrim; } }
+
         private readonly CsvRecorder _recorder = new CsvRecorder();
         private double _throttle;
 
         public FlightSession Session { get; private set; }
+        public PilotInput Pilot { get { return pilot; } }
+
         /// <summary>Outputs at the current state with the last applied command (display only).</summary>
         public FlightOutputs Outputs { get; private set; }
         public bool IsRecording { get { return _recorder.IsRecording; } }
@@ -50,6 +70,10 @@ namespace FlightSim
                 enabled = false;
                 return;
             }
+            _pitchAxis = new StickShaping(stickRampPerSecond, stickReturnPerSecond, stickExpo, pitchAuthority);
+            _rollAxis = new StickShaping(stickRampPerSecond, stickReturnPerSecond, stickExpo, rollAuthority);
+            _yawAxis = new StickShaping(stickRampPerSecond, stickReturnPerSecond, stickExpo, yawAuthority);
+            _pitchTrim = new PitchTrim(pitchTrimDegPerSecond * System.Math.PI / 180.0);
             Session.Recorder = _recorder;
             _throttle = Session.TrimControls.Throttle;
             SetCockpitView(false);
@@ -68,7 +92,10 @@ namespace FlightSim
                 if (pilot.CameraSwitchPressed) SetCockpitView(!CockpitView);
                 _throttle += pilot.ThrottleRate * ThrottleRatePerSecond * dt;
                 _throttle = _throttle < 0.0 ? 0.0 : (_throttle > 1.0 ? 1.0 : _throttle);
-                Session.Controls = ControlMapping.Map(Session.TrimControls, pilot.Pitch, pilot.Roll, pilot.Yaw, _throttle);
+                _pitchTrim.Update(pilot.PitchTrim, dt);
+                Session.Controls = ControlMapping.Map(_pitchTrim.Apply(Session.TrimControls), _pitchAxis.Update(pilot.Pitch, dt),
+                                                      _rollAxis.Update(pilot.Roll, dt), _yawAxis.Update(pilot.Yaw, dt),
+                                                      _throttle);
             }
             Session.Advance(dt);
             Outputs = Session.Sim.Outputs();
@@ -95,6 +122,10 @@ namespace FlightSim
             StopRecording();
             Session.Reset();
             _throttle = Session.TrimControls.Throttle;
+            _pitchAxis.Reset();
+            _rollAxis.Reset();
+            _yawAxis.Reset();
+            _pitchTrim.Reset();
         }
 
         private void StopRecording()
