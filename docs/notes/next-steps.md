@@ -1,6 +1,6 @@
-# 次にやること（2026-12-03 の時点）
+# 次にやること（2026-12-03 夜の時点）
 
-ブランチ: `feat/stage0-1-flight-core`（main からの作業ブランチ。push はまだしていない）
+ブランチ: `feat/stage0-1-flight-core`（main からの作業ブランチ。2026-12-03 に ba68ca9 まで push 済み）
 計画: `docs/superpowers/plans/2026-12-02-stage0-1-flight-core.md`
 進行の記録（Claude 用）: `.superpowers/sdd/2026-12-02-stage0-1-flight-core/progress.md`
 
@@ -18,7 +18,7 @@
 | 9 | シナリオと CSV 出力・CLI | 完了 |
 | 10 | JSBSim 用の機体ファイル | 完了（釣り合いの差は α 0.0008°） |
 | 11 | JSBSim との時系列の比較 | 完了（応答の RMS 誤差は最大 0.20%。合格ライン 1%。`docs/validation/jsbsim.md`） |
-| 12 | Unity 側（表示・入力・デバッグ表示・CSV 記録・カメラ） | 完了（機体は仮の形。手で飛ばす確認はまだ） |
+| 12 | Unity 側（表示・入力・デバッグ表示・CSV 記録・カメラ） | 完了。12/3 に手で飛ばして調整（下の「12/3 に Unity で足したこと」） |
 | 13 | 手で飛ばして SAS が要るかを決める、段階 1 のまとめ | **待ち**（下の「Unity で手を動かす」を先にやる必要がある） |
 
 ブランチ全体のレビューも終わり、指摘はすべて直した。
@@ -29,6 +29,15 @@
 - Unity の EditMode: 17 個
 
 CI（`.github/workflows/test.yml`）は headless のテストと JSBSim の比較のテストを回す。Unity のテストは CI では回らない。
+
+## 12/3 に Unity で足したこと（手で飛ばした感想から）
+- 機体の見た目を Raptor3D の FA_N26 に差し替えた（`Assets/Raptor3D` は git に入れない。`.gitignore` 済み。無い PC では仮の形になる）
+- 舵の効き方（StickShaping: 0.5 秒で最大、expo 0.5、最大舵角はピッチ 50%・ロール 60%・ヨー 40%）。Inspector の Stick feel で変えられる
+- ピッチのトリム（`[` 機首上げ / `]` 機首下げ）。急降下のあと勝手に上昇するのは物理として正しく、手でトリムを合わせる
+- 自動のトリム（操縦桿で G を指示するフライ・バイ・ワイヤ）は**あとで作ると決めた**（Task 13 の SAS か段階 2 で、切り替えられる制御として）
+- チェイスカメラはパイロットと同じ向き（機首と平行）。地面の格子、North/East 表示、中央の速度・高度の大きな表示
+- 開始の速度は 150 m/s（292 kt）のままでよいと決めた
+- 12/3 に足した EditMode のテスト（StickShaping 5 個・PitchTrim 5 個）は Unity で**まだ回していない**。合計 27 個
 
 ## 自分でやること（Claude にはできない）
 ### 本で確かめる（『Aircraft Control and Simulation』Stevens・Lewis（第 3 版は Johnson も）、Wiley）
@@ -42,13 +51,14 @@ F-16 のデータの付録（第 2 版では付録 A）と第 3 章で、次を�
 
 ### Unity で手を動かす（Task 12 の確認と Task 13）
 - 手順は `docs/notes/flight-test-manual.md`
+- Test Runner の EditMode で Run All（27 個）
 - 空中から始めて、ピッチ・ロール・ヨーが正しい向きに動くか、スロットルで速度が変わるか、迎え角 45° 超えで印が赤くなるかを確かめる
-- New Project2 から F-16 の 3D モデルをコピーする（ライセンスを確認する。`docs/notes/assets.md`）
+- Raptor3D FA_N26 のライセンスを確かめる（Asset Store の規約のはず。`docs/notes/assets.md`）
 - 重心 0.35 で手で飛ばしてみて、安定増加装置（SAS）が要るかを決める（重心 0.35 は本当に不安定と分かっている。ずれが約 5 秒で 2 倍になる）。
   重心の変え方は `docs/notes/flight-test-manual.md` の「重心 0.35 で飛ばす」。結果を Claude に伝えると Task 13 を進められる
 
 ### そのほか
-- **push**: GitHub（`haru452/fighter-flight-sim`）に push して、Actions のテスト（2 つのジョブ）が緑になるかを確かめる（Claude に「push して」と言えばやる）
+- **CI の確認**: https://github.com/haru452/fighter-flight-sim/actions で 2 つのジョブ（C# と Python）が緑かを見る（まだ誰も見ていない。`gh` が無いので Claude からは見られない）
 - **ML-Agents の確認**（Task 1 の Step 6）: 3DBall が学習するかを確かめる。conda の `mlagents` 環境（Python 3.10、手元の ml-agents 4.1.0）がすでにある
 - 空になった `fighter-flight-sim/` フォルダを消す（中は会話ログだけ）
 - conda が証明書のエラーで使えない。Python は `validation/.venv`（Python 3.14、JSBSim 1.3.3）で代用している
