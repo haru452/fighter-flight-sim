@@ -1,0 +1,173 @@
+<?xml version="1.0"?>
+<!-- @HEADER@ -->
+<!--
+  Stevens & Lewis F-16 aerodynamics for the f16_sl cross-check aircraft. Same build-up as the C# core
+  (Assets/FlightCore/Aircraft/F16Aero.cs); the tables below are generated from the core's CSV files.
+
+  Surfaces (no FCS): set the positions directly, sign as in the book / core ControlInputs:
+    fcs/elevator-pos-rad, fcs/aileron-pos-rad, fcs/rudder-pos-rad.
+  JSBSim's trim routine moves fcs/pitch-trim-cmd-norm (and roll/yaw trim in full trim mode); one unit of
+  trim equals the full surface deflection (25 / 21.5 / 30 deg) and is added to the position. After a trim,
+  either keep the trim and add deltas to the positions, or zero the trim and set the totals
+  (aero/f16/elevator-deg etc. show the deflection actually used, clamped to the core's actuator limits).
+
+  Centre of gravity correction: NOT in these functions. The tables are measured at xcgRef = 0.35 cbar. The
+  aircraft file puts the aero reference point (AERORP) at 0.35 cbar and the cg at xcg (0.30), on the same
+  waterline, so JSBSim's own transfer M = r x F of these forces from AERORP to the cg gives exactly
+  Cm += CZ (xcgRef - xcg) and Cn -= CY (xcgRef - xcg) cbar / b, as in F16Aero (CX has no lever arm).
+-->
+<aerodynamics>
+  <property value="0">fcs/aileron-pos-rad</property>
+
+  <function name="aero/f16/elevator-deg">
+    <description>elevator [deg] = position + 25 deg x pitch trim, clamped to +-25 deg</description>
+    <min><max>
+      <sum>
+        <todegrees><property>fcs/elevator-pos-rad</property></todegrees>
+        <product><value>25</value><property>fcs/pitch-trim-cmd-norm</property></product>
+      </sum>
+      <value>-25</value></max><value>25</value></min>
+  </function>
+  <function name="aero/f16/aileron-norm">
+    <description>aileron / 20 deg; aileron = position + 21.5 deg x roll trim, clamped to +-21.5 deg</description>
+    <quotient>
+      <min><max>
+        <sum>
+          <todegrees><property>fcs/aileron-pos-rad</property></todegrees>
+          <product><value>21.5</value><property>fcs/roll-trim-cmd-norm</property></product>
+        </sum>
+        <value>-21.5</value></max><value>21.5</value></min>
+      <value>20</value>
+    </quotient>
+  </function>
+  <function name="aero/f16/rudder-norm">
+    <description>rudder / 30 deg; rudder = position + 30 deg x yaw trim, clamped to +-30 deg</description>
+    <quotient>
+      <min><max>
+        <sum>
+          <todegrees><property>fcs/rudder-pos-rad</property></todegrees>
+          <product><value>30</value><property>fcs/yaw-trim-cmd-norm</property></product>
+        </sum>
+        <value>-30</value></max><value>30</value></min>
+      <value>30</value>
+    </quotient>
+  </function>
+  <function name="aero/f16/abs-beta-deg">
+    <abs><property>aero/beta-deg</property></abs>
+  </function>
+  <function name="aero/f16/sign-beta">
+    <description>sign(beta): +1, -1, or 0 at beta = 0 (as the core)</description>
+    <ifthen>
+      <gt><property>aero/beta-deg</property><value>0</value></gt>
+      <value>1</value>
+      <ifthen>
+        <lt><property>aero/beta-deg</property><value>0</value></lt>
+        <value>-1</value>
+        <value>0</value>
+      </ifthen>
+    </ifthen>
+  </function>
+  <function name="aero/f16/pitch-rate-nd">
+    <description>cbar q / (2 VT)</description>
+    <product><property>aero/ci2vel</property><property>velocities/q-aero-rad_sec</property></product>
+  </function>
+  <function name="aero/f16/roll-rate-nd">
+    <description>b p / (2 VT)</description>
+    <product><property>aero/bi2vel</property><property>velocities/p-aero-rad_sec</property></product>
+  </function>
+  <function name="aero/f16/yaw-rate-nd">
+    <description>b r / (2 VT)</description>
+    <product><property>aero/bi2vel</property><property>velocities/r-aero-rad_sec</property></product>
+  </function>
+
+<!-- @TABLES@ -->
+
+  <function name="aero/f16/CX">
+    <sum>
+      <property>aero/f16/cx-tab</property>
+      <product><property>aero/f16/damp-CXq</property><property>aero/f16/pitch-rate-nd</property></product>
+    </sum>
+  </function>
+  <function name="aero/f16/CY">
+    <description>CY = -0.02 beta + 0.021 da + 0.086 dr + CYr r~ + CYp p~ (beta in deg)</description>
+    <sum>
+      <product><value>-0.02</value><property>aero/beta-deg</property></product>
+      <product><value>0.021</value><property>aero/f16/aileron-norm</property></product>
+      <product><value>0.086</value><property>aero/f16/rudder-norm</property></product>
+      <product><property>aero/f16/damp-CYr</property><property>aero/f16/yaw-rate-nd</property></product>
+      <product><property>aero/f16/damp-CYp</property><property>aero/f16/roll-rate-nd</property></product>
+    </sum>
+  </function>
+  <function name="aero/f16/CZ">
+    <description>CZ = CZ(alpha) (1 - (beta/57.3)^2) - 0.19 elevator/25 + CZq q~ (beta, elevator in deg)</description>
+    <sum>
+      <product>
+        <property>aero/f16/cz-tab</property>
+        <difference>
+          <value>1</value>
+          <pow><quotient><property>aero/beta-deg</property><value>57.3</value></quotient><value>2</value></pow>
+        </difference>
+      </product>
+      <product><value>-0.19</value><quotient><property>aero/f16/elevator-deg</property><value>25</value></quotient></product>
+      <product><property>aero/f16/damp-CZq</property><property>aero/f16/pitch-rate-nd</property></product>
+    </sum>
+  </function>
+  <function name="aero/f16/Cl">
+    <sum>
+      <product><property>aero/f16/sign-beta</property><property>aero/f16/cl-tab</property></product>
+      <product><property>aero/f16/dlda</property><property>aero/f16/aileron-norm</property></product>
+      <product><property>aero/f16/dldr</property><property>aero/f16/rudder-norm</property></product>
+      <product><property>aero/f16/damp-Clr</property><property>aero/f16/yaw-rate-nd</property></product>
+      <product><property>aero/f16/damp-Clp</property><property>aero/f16/roll-rate-nd</property></product>
+    </sum>
+  </function>
+  <function name="aero/f16/Cm">
+    <description>Cm at the reference cg 0.35 cbar (the cg shift is JSBSim's moment transfer, see top)</description>
+    <sum>
+      <property>aero/f16/cm-tab</property>
+      <product><property>aero/f16/damp-Cmq</property><property>aero/f16/pitch-rate-nd</property></product>
+    </sum>
+  </function>
+  <function name="aero/f16/Cn">
+    <description>Cn at the reference cg 0.35 cbar (the cg shift is JSBSim's moment transfer, see top)</description>
+    <sum>
+      <product><property>aero/f16/sign-beta</property><property>aero/f16/cn-tab</property></product>
+      <product><property>aero/f16/dnda</property><property>aero/f16/aileron-norm</property></product>
+      <product><property>aero/f16/dndr</property><property>aero/f16/rudder-norm</property></product>
+      <product><property>aero/f16/damp-Cnr</property><property>aero/f16/yaw-rate-nd</property></product>
+      <product><property>aero/f16/damp-Cnp</property><property>aero/f16/roll-rate-nd</property></product>
+    </sum>
+  </function>
+
+  <!-- Body axes (x forward, y right, z down), forces in lbf, moments in lbf ft about AERORP. -->
+  <axis name="X">
+    <function name="aero/force/f16-X">
+      <product><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><property>aero/f16/CX</property></product>
+    </function>
+  </axis>
+  <axis name="Y">
+    <function name="aero/force/f16-Y">
+      <product><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><property>aero/f16/CY</property></product>
+    </function>
+  </axis>
+  <axis name="Z">
+    <function name="aero/force/f16-Z">
+      <product><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><property>aero/f16/CZ</property></product>
+    </function>
+  </axis>
+  <axis name="ROLL">
+    <function name="aero/moment/f16-roll">
+      <product><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><property>metrics/bw-ft</property><property>aero/f16/Cl</property></product>
+    </function>
+  </axis>
+  <axis name="PITCH">
+    <function name="aero/moment/f16-pitch">
+      <product><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><property>metrics/cbarw-ft</property><property>aero/f16/Cm</property></product>
+    </function>
+  </axis>
+  <axis name="YAW">
+    <function name="aero/moment/f16-yaw">
+      <product><property>aero/qbar-psf</property><property>metrics/Sw-sqft</property><property>metrics/bw-ft</property><property>aero/f16/Cn</property></product>
+    </function>
+  </axis>
+</aerodynamics>

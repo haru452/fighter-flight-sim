@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<!-- @HEADER@ -->
+<!--
+  F-16 F100 engine of the Stevens & Lewis model, as used by the f16_sl cross-check aircraft.
+
+  Why the engine itself makes no thrust (power_watts 0, direct thruster):
+  JSBSim's turbine model has its own spool dynamics and cannot reproduce the book's power-level lag
+  (TGEAR / PDOT / RTAU). So this "electric" engine with zero power only gives the aircraft a throttle
+  channel (fcs/throttle-cmd-norm -> fcs/throttle-pos-norm), which JSBSim's trim routine needs. The book
+  power level is integrated by systems/power_lag.xml and the thrust is applied as an external force
+  (see <external_reactions> in f16_sl.xml).
+
+  The functions below are the book thrust tables (THRUST), evaluated by the engine each frame after
+  the atmosphere and air data are up to date (altitude ft above sea level, Mach).
+-->
+<electric_engine name="f16_sl_engine">
+  <power unit="WATTS"> 0 </power>
+<!-- @TABLES@ -->
+</electric_engine>

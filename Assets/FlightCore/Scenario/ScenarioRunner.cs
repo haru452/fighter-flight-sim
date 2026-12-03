@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Text;
 using FlightCore.Aircraft;
 using FlightCore.Atmosphere;
@@ -10,6 +11,34 @@ namespace FlightCore.Scenarios
     /// <summary>Trims at the scenario condition, applies the step-wise input deltas and logs a CSV.</summary>
     public static class ScenarioRunner
     {
+        /// <summary>Steady level trim at the scenario condition (atmosphere, xcg, speed, altitude); never throws on non-convergence.</summary>
+        public static TrimResult Trim(Scenario sc, F16Data data)
+        {
+            return TrimSolver.SteadyLevel(BuildModel(sc, data), sc.TrimTasMps, sc.TrimAltitudeM);
+        }
+
+        /// <summary>
+        /// One-line JSON {"alphaRad","elevatorRad","throttle","cost","converged"} (InvariantCulture, round-trip "R").
+        /// Used by the CLI's --trim-only for the JSBSim cross-check.
+        /// </summary>
+        public static string TrimJson(TrimResult r)
+        {
+            var ci = CultureInfo.InvariantCulture;
+            double alpha = System.Math.Atan2(r.State.VelocityBody.Z, r.State.VelocityBody.X);
+            return "{\"alphaRad\":" + alpha.ToString("R", ci)
+                + ",\"elevatorRad\":" + r.Controls.ElevatorRad.ToString("R", ci)
+                + ",\"throttle\":" + r.Controls.Throttle.ToString("R", ci)
+                + ",\"cost\":" + r.Cost.ToString("R", ci)
+                + ",\"converged\":" + (r.Converged ? "true" : "false") + "}";
+        }
+
+        private static EquationsOfMotion BuildModel(Scenario sc, F16Data data)
+        {
+            IAtmosphere atm = sc.Atmosphere == "stevensLewis" ? (IAtmosphere)new StevensLewisAtmosphere() : new Isa1976();
+            MassProperties mass = MassProperties.F16(sc.Xcg);
+            return new EquationsOfMotion(mass, atm, new F16Aero(data, mass), new F16Engine(data));
+        }
+
         /// <summary>
         /// Row k (k = 0..N, N = round(durationS / Dt)) is the state at t = k*Dt together with the command for step k
         /// (trim controls plus the deltas in force at t_k); that command is then applied by Step k.
@@ -18,9 +47,7 @@ namespace FlightCore.Scenarios
         /// </summary>
         public static string RunToCsv(Scenario sc, F16Data data)
         {
-            IAtmosphere atm = sc.Atmosphere == "stevensLewis" ? (IAtmosphere)new StevensLewisAtmosphere() : new Isa1976();
-            MassProperties mass = MassProperties.F16(sc.Xcg);
-            var eom = new EquationsOfMotion(mass, atm, new F16Aero(data, mass), new F16Engine(data));
+            EquationsOfMotion eom = BuildModel(sc, data);
             TrimResult trim = TrimSolver.SteadyLevel(eom, sc.TrimTasMps, sc.TrimAltitudeM);
             if (!trim.Converged)
                 throw new InvalidOperationException("trim did not converge at " + sc.TrimTasMps + " m/s, "

@@ -153,6 +153,23 @@ namespace FlightCore.UnitTests
             Assert.Equal(r100[el], r300[el]);
         }
 
+        [Fact]
+        public void Trim_json_has_the_five_fields_in_invariant_round_trip_format()
+        {
+            Scenario sc = Scenario.Parse(Stable);
+            var data = StevensLewisCheckCase.LoadData();
+            Trim.TrimResult r = ScenarioRunner.Trim(sc, data);
+            string json = ScenarioRunner.TrimJson(r);
+            var o = (System.Collections.Generic.Dictionary<string, object>)MiniJson.Parse(json);
+            Assert.Equal(new[] { "alphaRad", "elevatorRad", "throttle", "cost", "converged" }, o.Keys.ToArray());
+            Assert.Equal(System.Math.Atan2(r.State.VelocityBody.Z, r.State.VelocityBody.X), (double)o["alphaRad"]);
+            Assert.Equal(r.Controls.ElevatorRad, (double)o["elevatorRad"]);
+            Assert.Equal(r.Controls.Throttle, (double)o["throttle"]);
+            Assert.Equal(r.Cost, (double)o["cost"]);
+            Assert.Equal(true, o["converged"]);
+            Assert.DoesNotContain('\n', json);
+        }
+
         private static double[] Row(string line)
         {
             return line.Split(',').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
