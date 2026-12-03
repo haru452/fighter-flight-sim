@@ -50,7 +50,7 @@ def trim_steady_level(fdm, tas_mps, altitude_m):
     converged = True
     try:
         fdm["simulation/do_simple_trim"] = 0   # 0 = longitudinal: wdot/alpha, udot/throttle, qdot/pitch trim
-    except Exception:  # jsbsim.TrimFailureError
+    except jsbsim.TrimFailureError:   # any other error is a real problem and propagates
         converged = False
     return {
         "converged": converged,

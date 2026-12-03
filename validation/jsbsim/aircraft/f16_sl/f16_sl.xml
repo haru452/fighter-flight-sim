@@ -69,13 +69,16 @@
 
   <!-- Book: W = 20,500 lbf (m = 637.16 slug), Jx 9496, Jy 55814, Jz 63100, Jxz 982 slug ft^2.
        emptywt = 637.16 slug x 32.174049 (JSBSim's slug -> lbm factor) so that the mass is 637.16 slug.
-       ixz is entered as the book's Jxz = integral(x z dm) (JSBSim's default negated cross-product sign). -->
+       ixz = -982: the book / core inertia matrix is [[Jx, 0, -Jxz], [0, Jy, 0], [-Jxz, 0, Jz]] with
+       Jxz = +982, and entering +982 here gave the mirrored roll-yaw coupling (JSBSim flew with Jxz = -982).
+       With -982 JSBSim's pdot and rdot equal the book's (Jz L + Jxz N) / G and (Jxz L + Jx N) / G; this is
+       checked by test_roll_yaw_coupling_uses_book_jxz (validation/tests/test_jsbsim_model.py). -->
   <mass_balance>
     <ixx unit="SLUG*FT2"> 9496.0 </ixx>
     <iyy unit="SLUG*FT2"> 55814.0 </iyy>
     <izz unit="SLUG*FT2"> 63100.0 </izz>
     <ixy unit="SLUG*FT2"> 0 </ixy>
-    <ixz unit="SLUG*FT2"> 982.0 </ixz>
+    <ixz unit="SLUG*FT2"> -982.0 </ixz>
     <iyz unit="SLUG*FT2"> 0 </iyz>
     <emptywt unit="LBS"> 20500.01706084 </emptywt>
     <location name="CG" unit="IN">

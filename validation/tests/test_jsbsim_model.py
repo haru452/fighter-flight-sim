@@ -69,7 +69,7 @@ def test_model_matches_core_mass_and_geometry(jsb_trim):
     assert fdm["inertia/ixx-slugs_ft2"] == pytest.approx(9496.0, rel=1e-9)
     assert fdm["inertia/iyy-slugs_ft2"] == pytest.approx(55814.0, rel=1e-9)
     assert fdm["inertia/izz-slugs_ft2"] == pytest.approx(63100.0, rel=1e-9)
-    assert abs(fdm["inertia/ixz-slugs_ft2"]) == pytest.approx(982.0, rel=1e-9)
+    # ixz: its sign convention is checked by behaviour in test_roll_yaw_coupling_uses_book_jxz
     assert fdm["metrics/Sw-sqft"] == pytest.approx(300.0)
     assert fdm["metrics/bw-ft"] == pytest.approx(30.0)
     assert fdm["metrics/cbarw-ft"] == pytest.approx(11.32)
@@ -116,3 +116,40 @@ def test_trim_matches_core(jsb_trim):
     assert abs(d_alpha) <= 0.05
     assert abs(d_el) <= 0.05   # elevator: no tolerance in the brief, held to the same angle tolerance as alpha
     assert abs(d_thr) <= 0.005
+
+
+def test_roll_yaw_coupling_uses_book_jxz():
+    """With p = q = r = 0 the rate equations reduce to the book's (and the core's) inverse of
+    J = [[Ix, 0, -Jxz], [0, Iy, 0], [-Jxz, 0, Iz]] with Jxz = +982 slug ft^2:
+    pdot = (Iz L + Jxz N) / G, rdot = (Jxz L + Ix N) / G, G = Ix Iz - Jxz^2."""
+    fdm = f16.make_fdm()
+    assert f16.trim_steady_level(fdm, TAS_MPS, ALT_M)["converged"]
+    fdm["fcs/aileron-pos-rad"] = 0.1
+    fdm["fcs/rudder-pos-rad"] = 0.1
+    fdm.run()   # one frame: moments and rate derivatives at the trimmed state (p = q = r = 0)
+    L, N = fdm["moments/l-total-lbsft"], fdm["moments/n-total-lbsft"]
+    assert abs(L) > 1e3 and abs(N) > 1e3
+    ix, iz, jxz = 9496.0, 63100.0, 982.0
+    g = ix * iz - jxz * jxz
+    assert fdm["accelerations/pdot-rad_sec2"] == pytest.approx((iz * L + jxz * N) / g, rel=1e-6)
+    assert fdm["accelerations/rdot-rad_sec2"] == pytest.approx((jxz * L + ix * N) / g, rel=1e-6)
+
+
+def test_cg_vrp_thruster_and_thrust_force_share_one_x():
+    """Moving xcg means moving all four; the thrust must act through the cg (no moment, as in the core)."""
+    import xml.etree.ElementTree as ET
+    root = ET.parse(f16.ROOT / "aircraft" / "f16_sl" / "f16_sl.xml").getroot()
+    xs = {
+        "CG": root.find("mass_balance/location[@name='CG']/x"),
+        "VRP": root.find("metrics/location[@name='VRP']/x"),
+        "thruster": root.find("propulsion/engine/thruster/location/x"),
+        "thrust force": root.find("external_reactions/force[@name='thrust']/location/x"),
+    }
+    vals = {k: float(e.text) for k, e in xs.items()}
+    assert vals["CG"] == pytest.approx(XCG * 11.32 * 12.0, abs=1e-9)
+    assert all(v == vals["CG"] for v in vals.values()), vals
+
+
+def test_untrimmable_condition_reports_not_converged():
+    """40 m/s is far below the F-16's level-flight speed: JSBSim's TrimFailureError becomes converged=False."""
+    assert not f16.trim_steady_level(f16.make_fdm(), 40.0, ALT_M)["converged"]
