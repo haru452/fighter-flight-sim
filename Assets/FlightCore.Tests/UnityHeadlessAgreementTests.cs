@@ -14,7 +14,9 @@ namespace FlightSim.Tests
     /// Design 6.14: on a stable scenario the Unity path (FlightSession driven by frame times, CsvRecorder) must
     /// reproduce the headless CLI. Reference: Data/trimmed_60s_t_n_d.csv, the t, n and d columns of
     /// `dotnet run --project headless/FlightCore.Cli -- Assets/FlightCore.Tests/Data/trimmed_60s.json out.csv`
-    /// (trim part of scenarios/elevator_step.json, no inputs, 60 s).
+    /// (trim part of scenarios/elevator_step.json, no inputs, 60 s). To regenerate it:
+    /// `cut -d, -f1,2,4 out.csv > Assets/FlightCore.Tests/Data/trimmed_60s_t_n_d.csv`. The headless test
+    /// headless/FlightCore.UnitTests/UnityFixtureTests.cs reruns the scenario and fails if this file is stale.
     /// </summary>
     public class UnityHeadlessAgreementTests
     {
@@ -38,7 +40,7 @@ namespace FlightSim.Tests
         {
             Scenario sc = Scenario.Parse(File.ReadAllText("scenarios/elevator_step.json"));
             F16Data data = FlightDataLoader.LoadF16();
-            IAtmosphere atm = sc.Atmosphere == "stevensLewis" ? (IAtmosphere)new StevensLewisAtmosphere() : new Isa1976();
+            IAtmosphere atm = AtmosphereFactory.FromName(sc.Atmosphere);
             var session = new FlightSession(data, atm, sc.Xcg, sc.TrimTasMps, sc.TrimAltitudeM);
             session.Controls = session.TrimControls;
 
@@ -69,7 +71,8 @@ namespace FlightSim.Tests
 
         private static List<double[]> ReadColumns(string csv, params string[] names)
         {
-            string[] lines = csv.Split('\n');
+            // a Windows checkout with core.autocrlf=true gives the fixture CRLF line endings
+            string[] lines = csv.Replace("\r\n", "\n").Split('\n');
             string[] header = lines[0].Split(',');
             var idx = new int[names.Length];
             for (int j = 0; j < names.Length; j++)
