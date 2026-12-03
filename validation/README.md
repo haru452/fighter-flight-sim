@@ -22,6 +22,11 @@ so the .NET SDK must be installed.
   script after changing a CSV (a test fails if they are stale).
 - `jsbsim/systems/power_lag.xml`: the book power-level lag (TGEAR, PDOT, RTAU)
 - `jsbsim_f16.py`: load and trim helpers
+- `run_jsbsim.py`: runs a `scenarios/*.json` on f16_sl and writes a CSV in the core's format (Task 11)
+- `compare.py`: RMS error tables and plots of a core CSV vs a JSBSim CSV (Task 11)
+- `reference_f16.py`, `reference/`: shape-only comparison with JSBSim's bundled `f16` (Task 11)
+
+Results, pass line and the causes of the remaining differences: `docs/validation/jsbsim.md`.
 
 The surfaces have no FCS: set `fcs/elevator-pos-rad`, `fcs/aileron-pos-rad`, `fcs/rudder-pos-rad` directly
 (JSBSim's trim moves `fcs/pitch-trim-cmd-norm`, which is added to the elevator position).

@@ -1,0 +1,10 @@
+{
+  "name": "elevator_step_120s",
+  "atmosphere": "isa1976",
+  "xcg": 0.30,
+  "trim": { "tasMps": 150.0, "altitudeM": 3000.0 },
+  "durationS": 120.0,
+  "inputs": [
+    { "t": 1.0, "elevatorDeg": -1.0 }
+  ]
+}
