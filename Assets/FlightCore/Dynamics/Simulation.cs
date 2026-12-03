@@ -120,13 +120,23 @@ namespace FlightCore.Dynamics
         }
     }
 
+    /// <summary>
+    /// The one place that assembles the F-16 model, so the model used for trim and the model that is flown are
+    /// built the same way everywhere (headless runner, Unity session, tests).
+    /// </summary>
     public static class SimulationFactory
     {
-        public static Simulation CreateF16(F16Data data, IAtmosphere atm, double xcg, AircraftState initial)
+        /// <summary>F-16 equations of motion: book mass properties at xcg, F16Aero and F16Engine, standard g.</summary>
+        public static EquationsOfMotion CreateF16Model(F16Data data, IAtmosphere atm, double xcg)
         {
             MassProperties m = MassProperties.F16(xcg);
-            var eom = new EquationsOfMotion(m, atm, new F16Aero(data, m), new F16Engine(data));
-            return new Simulation(eom, initial);
+            return new EquationsOfMotion(m, atm, new F16Aero(data, m), new F16Engine(data));
+        }
+
+        /// <summary>A Simulation of a freshly built CreateF16Model, starting from initial.</summary>
+        public static Simulation CreateF16(F16Data data, IAtmosphere atm, double xcg, AircraftState initial)
+        {
+            return new Simulation(CreateF16Model(data, atm, xcg), initial);
         }
     }
 }

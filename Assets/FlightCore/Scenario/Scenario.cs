@@ -24,10 +24,10 @@ namespace FlightCore.Scenarios
         public double TrimTasMps;
         public double TrimAltitudeM;
         public double DurationS;
-        /// <summary>Sorted by T (stable).</summary>
         /// <summary>Upper limit for durationS (sanity limit; also keeps the step count far from int overflow).</summary>
         public const double MaxDurationS = 3600.0;
 
+        /// <summary>Sorted by T (stable).</summary>
         public List<ScenarioInput> Inputs = new List<ScenarioInput>();
 
         /// <summary>Parses the scenario JSON. Throws FormatException with a clear message on any problem.</summary>
@@ -39,7 +39,7 @@ namespace FlightCore.Scenarios
             var s = new Scenario();
             s.Name = Str(root, "name", "scenario");
             s.Atmosphere = Str(root, "atmosphere", "isa1976");
-            if (s.Atmosphere != "isa1976" && s.Atmosphere != "stevensLewis")
+            if (!FlightCore.Atmosphere.AtmosphereFactory.IsKnown(s.Atmosphere))
                 throw new FormatException("scenario: unknown atmosphere '" + s.Atmosphere + "' (use isa1976 or stevensLewis)");
             s.Xcg = Num(root, "xcg", 0.35, false);
             var trim = Get(root, "trim") as Dictionary<string, object>;

@@ -25,9 +25,8 @@ namespace FlightSim
             _data = data;
             _atm = atm;
             _xcg = xcg;
-            MassProperties mass = MassProperties.F16(xcg);
-            var eom = new EquationsOfMotion(mass, atm, new F16Aero(data, mass), new F16Engine(data));
-            Trim = TrimSolver.SteadyLevel(eom, tasMps, altitudeM);
+            // Same factory as Reset(): the trimmed model and the flown model are built identically.
+            Trim = TrimSolver.SteadyLevel(SimulationFactory.CreateF16Model(data, atm, xcg), tasMps, altitudeM);
             if (!Trim.Converged)
                 throw new System.InvalidOperationException("trim did not converge at " + tasMps + " m/s, " + altitudeM
                                                            + " m, xcg " + xcg + " (cost " + Trim.Cost + ")");

@@ -34,9 +34,7 @@ namespace FlightCore.Scenarios
 
         private static EquationsOfMotion BuildModel(Scenario sc, F16Data data)
         {
-            IAtmosphere atm = sc.Atmosphere == "stevensLewis" ? (IAtmosphere)new StevensLewisAtmosphere() : new Isa1976();
-            MassProperties mass = MassProperties.F16(sc.Xcg);
-            return new EquationsOfMotion(mass, atm, new F16Aero(data, mass), new F16Engine(data));
+            return SimulationFactory.CreateF16Model(data, AtmosphereFactory.FromName(sc.Atmosphere), sc.Xcg);
         }
 
         /// <summary>
