@@ -15,7 +15,8 @@ namespace FlightCore.Scenarios
     /// is never applied. nz and thrust are evaluated with that same command. flags on row k come from the step that
     /// produced the state (row 0: 0).
     /// Format: InvariantCulture, round-trippable doubles ("R"), "\n" line endings (also after the last row), and t
-    /// printed from the integer step count with 2 decimals, so the text is deterministic across runs and OSes.
+    /// printed from the integer step count with 2 decimals, so the text does not depend on the machine's culture.
+    /// Repeated runs on the same OS give byte-identical files (tested); other OSes / CPUs have not been compared.
     /// </summary>
     public static class CsvLog
     {

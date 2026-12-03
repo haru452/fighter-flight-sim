@@ -48,6 +48,12 @@ These effects are far below the comparison tolerances. Other, model-side differe
   integrates the same ODE with RK4. They differ only when RTAU changes within a frame (power error between 25 and
   50) or the afterburner boundary is crossed. Trim is unaffected (the power level is held at TGEAR(throttle)).
 - Integrators differ (JSBSim's default integrators vs the core's RK4), which matters only for time histories.
+- Altitude definition: JSBSim takes the IC altitude (`ic/h-sl-ft`) as geometric and converts it to geopotential
+  for the US Standard Atmosphere 1976; the core's `Isa1976` uses its input as geopotential with no conversion.
+  At "3000 m" JSBSim's air density is 0.909261 kg/m^3 and the core's 0.909122 kg/m^3 (1.5e-4 relative). This
+  causes almost all of the trim alpha difference below: trimming JSBSim at 3001.416 m geometric (= 3000 m
+  geopotential) gives alpha 3.75532 deg, 0.00006 deg from the core instead of 0.00081 deg. The IC is not changed,
+  so the published numbers stay as measured.
 
 ## Trim check (150 m/s, 3000 m, ISA, xcg 0.30)
 

@@ -94,6 +94,12 @@ namespace FlightCore.UnitTests
             Assert.True(f.EngineOutOfRange);
             Assert.Equal(16860.0 * Units.LbfToN, p.Force.X, 6);
             Assert.False(f.AeroOutOfRange);
+            // below sea level: the thrust table itself clamps to 0 ft and flags (not only the atmosphere)
+            double sl = Thrust(50.0, 0.0, 0.4, out f).Force.X;
+            Assert.False(f.EngineOutOfRange);
+            ForceMoment low = Thrust(50.0, -500.0, 0.4, out f);
+            Assert.True(f.EngineOutOfRange);
+            Assert.Equal(sl, low.Force.X, 9);
         }
 
         [Fact]

@@ -35,8 +35,11 @@
       - J2 = 0 and simulation/gravity-model 0 (set by validation/jsbsim_f16.py): plain GM / r^2.
       - Remaining difference from a flat earth: over a distance d the local vertical turns by d / R
         (4.9e-6 rad per 15 km flown), and the horizon drops by d^2 / (2 R) (0.12 ft at 15 km).
-    The atmosphere is JSBSim's US Standard Atmosphere 1976 (geometric -> geopotential altitude with its own
-    fixed earth radius, as the core's Isa1976).
+    The atmosphere is JSBSim's US Standard Atmosphere 1976. JSBSim takes the IC altitude as geometric and converts
+    it to geopotential altitude with its own fixed earth radius (not the 1e10 ft above). The core's Isa1976 does
+    no conversion: it treats its input as geopotential. So at "3000 m" JSBSim's air is that of 2998.6 m
+    geopotential (rho 0.909261 kg/m^3) and the core's is that of 3000 m geopotential (rho 0.909122 kg/m^3),
+    1.5e-4 apart. This is a known, documented offset (validation/README.md); the IC is left as is.
   -->
   <planet name="flat-ish">
     <semimajor_axis unit="FT"> 1.0e10 </semimajor_axis>

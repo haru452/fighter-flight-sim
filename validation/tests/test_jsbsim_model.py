@@ -91,9 +91,12 @@ def test_gravity_is_constant_standard_g_and_earth_does_not_rotate(jsb_trim):
         assert fdm[f"velocities/{axis}i-rad_sec"] == fdm[f"velocities/{axis}-rad_sec"]
 
 
-def test_atmosphere_is_isa(jsb_trim):
+def test_atmosphere_is_isa_at_geometric_altitude(jsb_trim):
     fdm, _ = jsb_trim
-    # US Standard Atmosphere 1976 at 3000 m geometric: rho 0.90925 kg/m^3, T 268.66 K
+    # JSBSim reads the IC altitude as GEOMETRIC: US Standard Atmosphere 1976 at 3000 m geometric
+    # (2998.6 m geopotential) is rho 0.90925 kg/m^3, T 268.66 K. This is NOT the core's air: the core's Isa1976
+    # takes 3000 m as geopotential (rho 0.909122 kg/m^3, T 268.65 K). The 1.5e-4 density offset is documented in
+    # validation/README.md (Known differences) and is the main cause of the trim alpha difference.
     assert fdm["atmosphere/rho-slugs_ft3"] * 515.378818 == pytest.approx(0.90925, rel=2e-5)
     assert fdm["atmosphere/T-R"] / 1.8 == pytest.approx(268.659, abs=2e-3)
 

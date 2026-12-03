@@ -60,6 +60,8 @@ def run(sc, dt=0.01):
     lines = [",".join(COLUMNS)]
     for k in range(steps + 1):
         if k > 0:
+            # naive timing: u_{k-1} set right before the frame, so surfaces act one step later than in run_jsbsim.py
+            # (see docs/validation/jsbsim.md); fine here, this comparison is about response shapes only
             u = cmds[k - 1]
             fdm["fcs/elevator-cmd-norm"] = math.degrees(u["d_elevator"]) / ELEVATOR_MAX_DEG
             fdm["fcs/aileron-cmd-norm"] = -math.degrees(u["aileron"]) / AILERON_MAX_DEG   # book sign is opposite

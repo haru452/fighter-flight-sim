@@ -138,7 +138,9 @@ namespace FlightCore.UnitTests
             // cm.py: row0 col0; row2 (el 0) col5 (a 15); row4 (el 24) col11 (a 45)
             Spot(d.Cm, -10, -24, 0.205); Spot(d.Cm, 15, 0, 0.010); Spot(d.Cm, 45, 24, -0.005);
             // cl: (a 20, |b| 30), (a 15, |b| 15), (a -10, |b| 5). Rows a=15..25 are the textbook values, not
-            // AeroBench's (which differ there); the Stevens-Lewis check case confirms them (Task 6 report).
+            // AeroBench's (which differ there). The Stevens-Lewis check case (alpha 28.6 deg, |beta| 11.5 deg)
+            // interpolates between rows a=25 and a=30, so it confirms only row a=25; rows a=15 and a=20 are not
+            // checked against the book yet (book check (a) in docs/notes/next-steps.md).
             Spot(d.Cl, 20, 30, -0.074); Spot(d.Cl, 15, 15, -0.044); Spot(d.Cl, -10, 5, -0.001);
             // cn.py: row6 (|b| 30) col0; row3 (|b| 15) col8 (a 30); row5 (|b| 25) col11 (a 45)
             Spot(d.Cn, -10, 30, 0.079); Spot(d.Cn, 30, 15, 0.002); Spot(d.Cn, 45, 25, -0.013);

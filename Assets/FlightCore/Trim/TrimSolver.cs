@@ -19,9 +19,10 @@ namespace FlightCore.Trim
     /// Nelder-Mead minimisation of u'^2 + w'^2 + q'^2 (SI units, unscaled), restarted with a shrinking simplex.
     /// Unknowns are clamped to alpha in [-10, 45] deg (table range), the elevator limit and throttle 0..1 before
     /// every evaluation. The Nelder-Mead result is then refined by a few Newton steps on the three residuals
-    /// (finite-difference Jacobian, a step is kept only if the cost decreases), because the airframe is open-loop
-    /// unstable at xcg 0.35 and a residual of 1e-5 would grow visibly over 60 s; a minimum that needs more than that ends with a cost above the threshold, so
-    /// Converged is false (never an exception).
+    /// (finite-difference Jacobian, a step is kept only if the cost decreases). The polish is needed because the
+    /// airframe is open-loop unstable at xcg 0.35, so a residual of 1e-5 would grow visibly over 60 s.
+    /// If no point reaches CostThreshold (e.g. the speed is too low to trim), the result has Converged = false;
+    /// the solver never throws.
     /// </summary>
     public static class TrimSolver
     {

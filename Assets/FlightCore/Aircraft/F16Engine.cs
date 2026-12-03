@@ -10,8 +10,9 @@ namespace FlightCore.Aircraft
     /// (AircraftState.PowerLevel, 0..100) is integrated by EquationsOfMotion via PowerLevelRate.
     /// Thrust tables: x = altitude [ft] 0..50,000, y = Mach 0..1. Outside the tables the edge value is
     /// used (the book extrapolates) and FlightFlags.EngineOutOfRange is set; a power level outside 0..100
-    /// is clamped for the thrust blend and flagged the same way. Altitude below 0 is already clamped and
-    /// flagged by the atmosphere. Thrust table clamping is not reported as AeroOutOfRange.
+    /// is clamped for the thrust blend and flagged the same way. Altitude below 0 is outside the thrust tables
+    /// too, so it sets EngineOutOfRange here (the atmosphere also clamps it and sets AtmosphereOutOfRange).
+    /// Thrust table clamping is not reported as AeroOutOfRange.
     /// </summary>
     public class F16Engine : IForceModel
     {
