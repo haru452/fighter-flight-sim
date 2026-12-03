@@ -1,4 +1,4 @@
-# 次にやること（2026-12-02 夜の時点）
+# 次にやること（2026-12-03 の時点）
 
 ブランチ: `feat/stage0-1-flight-core`（main からの作業ブランチ。push はまだしていない）
 計画: `docs/superpowers/plans/2026-12-02-stage0-1-flight-core.md`
@@ -16,15 +16,19 @@
 | 7 | RK4 と Simulation | 完了 |
 | 8 | トリム計算 | 完了（教科書と比べられたのは 1 行だけ） |
 | 9 | シナリオと CSV 出力・CLI | 完了 |
-| 10 | JSBSim 用の機体ファイル | **作業中**（寝ているあいだに実装が終わる見込み。レビューはまだ） |
+| 10 | JSBSim 用の機体ファイル | 完了（釣り合いの差は α 0.0008°） |
+| 11 | JSBSim との時系列の比較 | 完了（応答の RMS 誤差は最大 0.20%。合格ライン 1%。`docs/validation/jsbsim.md`） |
+| 12 | Unity 側（表示・入力・デバッグ表示・CSV 記録・カメラ） | 完了（機体は仮の形。手で飛ばす確認はまだ） |
+| 13 | 手で飛ばして SAS が要るかを決める、段階 1 のまとめ | **待ち**（下の「Unity で手を動かす」を先にやる必要がある） |
 
-テストは 98 個すべて通っている（Task 9 の時点）。Unity でのコンパイルもエラー 0（Task 7 の時点）。
+ブランチ全体のレビューも終わり、指摘はすべて直した。
 
-## あした Claude にやらせること（この順番で）
-1. **Task 10 のレビュー**: 実装の報告を読み、レビューを回す。「計画を続けて」と言えば、記録から再開できる。
-2. **Task 11**: JSBSim との時系列の比較とグラフ、`docs/validation/jsbsim.md`。合格ライン（目安 1%）を結果を見て決める。
-3. **Task 12**: Unity 側（表示・入力・デバッグ表示・CSV 記録・カメラ）。開始条件は重心 0.30。
-4. 全体のレビュー（ブランチ全体）。
+テストの数（2026-12-03 に全部通ることを確かめた）:
+- headless（`dotnet test headless/FlightCore.Headless.sln`）: 100 個
+- JSBSim との比較（`validation/.venv/Scripts/python.exe -m pytest validation/tests`）: 25 個
+- Unity の EditMode: 17 個
+
+CI（`.github/workflows/test.yml`）は headless のテストと JSBSim の比較のテストを回す。Unity のテストは CI では回らない。
 
 ## 自分でやること（Claude にはできない）
 ### 本で確かめる（『Aircraft Control and Simulation』Stevens・Lewis（第 3 版は Johnson も）、Wiley）
@@ -36,13 +40,15 @@ F-16 のデータの付録（第 2 版では付録 A）と第 3 章で、次を�
 - (e) 水平定常飛行のトリム表から、502 ft/s・海面・重心 0.35 以外の行を 2 つ以上と、502 ft/s の行の迎え角（2.1148° か 2.1215° か）
 - 確かめた版とページを `docs/notes/stevens-lewis-f16-model.md` の冒頭に書く
 
-### Unity で手を動かす（Task 12〜13）
+### Unity で手を動かす（Task 12 の確認と Task 13）
+- 手順は `docs/notes/flight-test-manual.md`
 - 空中から始めて、ピッチ・ロール・ヨーが正しい向きに動くか、スロットルで速度が変わるか、迎え角 45° 超えで印が赤くなるかを確かめる
-- New Project2 から F-16 の 3D モデルをコピーする（ライセンスを確認する）
-- 重心 0.35 で手で飛ばしてみて、安定増加装置（SAS）が要るかを決める（重心 0.35 は本当に不安定と分かっている。ずれが約 5 秒で 2 倍になる）
+- New Project2 から F-16 の 3D モデルをコピーする（ライセンスを確認する。`docs/notes/assets.md`）
+- 重心 0.35 で手で飛ばしてみて、安定増加装置（SAS）が要るかを決める（重心 0.35 は本当に不安定と分かっている。ずれが約 5 秒で 2 倍になる）。
+  重心の変え方は `docs/notes/flight-test-manual.md` の「重心 0.35 で飛ばす」。結果を Claude に伝えると Task 13 を進められる
 
 ### そのほか
-- **push**: GitHub（`haru452/fighter-flight-sim`）に push して、Actions のテストが緑になるかを確かめる（Claude に「push して」と言えばやる）
+- **push**: GitHub（`haru452/fighter-flight-sim`）に push して、Actions のテスト（2 つのジョブ）が緑になるかを確かめる（Claude に「push して」と言えばやる）
 - **ML-Agents の確認**（Task 1 の Step 6）: 3DBall が学習するかを確かめる。conda の `mlagents` 環境（Python 3.10、手元の ml-agents 4.1.0）がすでにある
 - 空になった `fighter-flight-sim/` フォルダを消す（中は会話ログだけ）
 - conda が証明書のエラーで使えない。Python は `validation/.venv`（Python 3.14、JSBSim 1.3.3）で代用している
@@ -51,3 +57,5 @@ F-16 のデータの付録（第 2 版では付録 A）と第 3 章で、次を�
 - 教科書の確認用の例（状態の微分）を 11 変数すべて再現した。P' と R' に残る 2×10⁻⁴ の差は、教科書が慣性の定数を丸めたことで説明できる
 - AeroBench（公開されている F-16 の Python 移植）の CL の表は、教科書の値から書き換えられていた。照合でそれを見つけて直した
 - 教科書の F-16 は、重心 0.35 で縦方向に静不安定（不安定な固有値 +0.135/s）。実機がフライ・バイ・ワイヤを使う理由そのもの
+- 同じ表から JSBSim の機体を作って比べると、30 秒の応答の差は変化幅の 0.2% 以下。残りの差は JSBSim の積分の誤差でほぼ説明できる
+- JSBSim は高度を幾何高度、コアの大気はジオポテンシャル高度として扱う。3000 m で空気の密度が 1.5×10⁻⁴ 違い、これが釣り合いの α の差（0.0008°）のほとんどを説明する
