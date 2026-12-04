@@ -1,15 +1,12 @@
 # 次にやること（2026-12-04 の時点）
 
 ## 段階 2（ブランチ feat/stage2-autopilot、計画 docs/superpowers/plans/2026-12-04-stage2-autopilot.md）
-- Task 1〜9 は完了（オートパイロット本体、headless のテスト 141 個、ステップ応答の文書 docs/validation/autopilot.md、
-  機体の設定の共有、AutopilotTest のシーンのコード、人の体のモデル）。進み具合は .superpowers/sdd/2026-12-04-stage2-autopilot/progress.md
-- 残り: Task 10（README の段階 2 の節、flight-test-manual.md の更新）、ブランチ全体のレビュー、develop へのマージ
+- Task 1〜10 は完了（オートパイロット本体、ステップ応答の文書 docs/validation/autopilot.md、機体の設定の共有、
+  AutopilotTest のシーンのコード、人の体のモデル、README の段階 2 の節）
+- テストの数（2026-12-04）: headless 141 個・pytest 40 個は全部通った。Unity の EditMode は 50 個（コンパイルは通ることを確かめたが、Unity ではまだ回していない）
 - 本人が Unity でやること: メニュー FlightSim → Build FlightTest Scene と Build AutopilotTest Scene（Config/F16.asset もできる）、
-  EditMode の Run All、両方のシーンを再生して確かめる。できた F16.asset・AutopilotTest.unity・.meta をコミットする
-
-ブランチ: `feat/stage0-1-flight-core`（main からの作業ブランチ。2026-12-03 に ba68ca9 まで push 済み）
-計画: `docs/superpowers/plans/2026-12-02-stage0-1-flight-core.md`
-進行の記録（Claude 用）: `.superpowers/sdd/2026-12-02-stage0-1-flight-core/progress.md`
+  EditMode の Run All、両方のシーンを再生して確かめる。できた F16.asset・AutopilotTest.unity・FlightTest.unity をコミットする
+- そのあと develop にマージする
 
 ## 終わったこと
 | Task | 内容 | 状態 |
