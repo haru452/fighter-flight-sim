@@ -1,12 +1,9 @@
 # 次にやること（2026-12-04 の時点）
 
-## 段階 2（ブランチ feat/stage2-autopilot、計画 docs/superpowers/plans/2026-12-04-stage2-autopilot.md）
-- Task 1〜10 は完了（オートパイロット本体、ステップ応答の文書 docs/validation/autopilot.md、機体の設定の共有、
-  AutopilotTest のシーンのコード、人の体のモデル、README の段階 2 の節）
-- テストの数（2026-12-04）: headless 141 個・pytest 40 個は全部通った。Unity の EditMode は 50 個（コンパイルは通ることを確かめたが、Unity ではまだ回していない）
-- 本人が Unity でやること: メニュー FlightSim → Build FlightTest Scene と Build AutopilotTest Scene（Config/F16.asset もできる）、
-  EditMode の Run All、両方のシーンを再生して確かめる。できた F16.asset・AutopilotTest.unity・FlightTest.unity をコミットする
-- そのあと develop にマージする
+## 段階 2（オートパイロット）: 完了（2026-12-04 に develop へマージ）
+- 計画: docs/superpowers/plans/2026-12-04-stage2-autopilot.md、結果: docs/validation/autopilot.md、README の段階 2 の節
+- テストの数: headless 143 個、pytest 40 個、Unity の EditMode 50 個（すべて通った）
+- 次は段階 3（空戦の環境）の設計と計画。将来の案（失速後まで表を広げる）は全体の設計書の 8 章
 
 ## 終わったこと
 | Task | 内容 | 状態 |
