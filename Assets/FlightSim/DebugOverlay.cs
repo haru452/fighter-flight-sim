@@ -22,6 +22,10 @@ namespace FlightSim
         [SerializeField] private float stallAlphaDeg = 37f;
         [Tooltip("STALL goes away below this alpha [deg].")]
         [SerializeField] private float stallRecoverAlphaDeg = 35f;
+        [Tooltip("LOW SPEED shows below this CAS [kt]. 140 = about 1.3 x the 1 G stall speed (105 kt).")]
+        [SerializeField] private float lowSpeedCasKt = 140f;
+        [Tooltip("LOW SPEED goes away above this CAS [kt].")]
+        [SerializeField] private float lowSpeedClearCasKt = 150f;
 
         private readonly StringBuilder _sb = new StringBuilder(1024);
         private GUIStyle _style;
@@ -30,6 +34,8 @@ namespace FlightSim
         private GUIStyle _hudSmall;
         private GUIStyle _stall;
         private StallWarning _stallWarning;
+        private GUIStyle _caution;
+        private LowSpeedWarning _lowSpeedWarning;
 
         private void OnGUI()
         {
@@ -89,7 +95,7 @@ namespace FlightSim
 
             string flags = FlagText(f);
             DrawHud(o);
-            DrawStall(o);
+            DrawWarnings(o);
             if (flags != null) GUI.Label(new Rect(490, 10, 700, 40), "DATA OUT OF RANGE: " + flags, _alert);
             if (f.ControlClamped)
                 GUI.Label(new Rect(490, 40, 700, 30), "<color=orange>control command clamped to actuator limit</color>", _style);
@@ -123,12 +129,21 @@ namespace FlightSim
             GUI.Label(new Rect(right, cy + 22, 200, 60), "m ALT\nG " + Fmt(o.LoadFactorG, "F1"), _hudSmall);
         }
 
-        /// <summary>Big blinking red "STALL" in the middle of the screen while alpha is past the stall angle.</summary>
-        private void DrawStall(FlightOutputs o)
+        /// <summary>
+        /// Big blinking red "STALL" in the middle of the screen while alpha is past the stall angle; otherwise a
+        /// steady yellow "LOW SPEED" in the same place while CAS is below the low-speed caution.
+        /// </summary>
+        private void DrawWarnings(FlightOutputs o)
         {
             if (_stallWarning == null) _stallWarning = new StallWarning(stallAlphaDeg, stallRecoverAlphaDeg);
+            if (_lowSpeedWarning == null) _lowSpeedWarning = new LowSpeedWarning(lowSpeedCasKt, lowSpeedClearCasKt);
             _stallWarning.Update(o.AlphaRad);
-            if (!_stallWarning.IsStalled) return;
+            _lowSpeedWarning.Update(o.Cas);
+            if (!_stallWarning.IsStalled)
+            {
+                if (_lowSpeedWarning.IsLow) DrawLowSpeed();
+                return;
+            }
             if (_stall == null)
             {
                 _stall = new GUIStyle(GUI.skin.label)
@@ -141,6 +156,21 @@ namespace FlightSim
             float cx = Screen.width * 0.5f;
             float cy = Screen.height * 0.5f;
             GUI.Label(new Rect(cx - 200f, cy - 140f, 400f, 80f), "STALL", _stall);
+        }
+
+        private void DrawLowSpeed()
+        {
+            if (_caution == null)
+            {
+                _caution = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 44, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter
+                };
+                _caution.normal.textColor = new Color(1f, 0.85f, 0.1f);
+            }
+            float cx = Screen.width * 0.5f;
+            float cy = Screen.height * 0.5f;
+            GUI.Label(new Rect(cx - 200f, cy - 140f, 400f, 80f), "LOW SPEED", _caution);
         }
 
         private void Line(string label, string value, bool red = false)
