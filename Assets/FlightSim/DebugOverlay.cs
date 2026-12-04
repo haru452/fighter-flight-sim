@@ -85,10 +85,11 @@ namespace FlightSim
             _sb.Append('\n');
             _sb.Append(runner.IsRecording
                 ? "<color=red>REC " + runner.RecordedSeconds.ToString("F1") + " s</color>"
-                : "REC off").Append("   camera: ").Append(runner.CockpitView ? "cockpit" : "chase").Append('\n');
+                : "REC off").Append("   camera: ").Append(runner.CockpitView ? "cockpit" : "chase")
+               .Append("   SAS: ").Append(session.Sas.Enabled ? "<color=lime>ON</color>" : "off").Append('\n');
             if (runner.LastSavedPath != null) _sb.Append("saved: ").Append(runner.LastSavedPath).Append('\n');
             _sb.Append("<size=").Append(fontSize - 3).Append(">W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl throttle  ")
-               .Append("[ ] pitch trim  R record  C camera  Backspace reset</size>");
+               .Append("[ ] pitch trim  F SAS  R record  C camera  Backspace reset</size>");
 
             GUI.Box(new Rect(6, 6, 470, 30 + 22 * 20), GUIContent.none);
             GUI.Label(new Rect(14, 10, 460, 22 * 20 + 20), _sb.ToString(), _style);

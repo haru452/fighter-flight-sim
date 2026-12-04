@@ -77,6 +77,15 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": true
+                },
+                {
+                    "name": "ToggleSas",
+                    "type": "Button",
+                    "id": "2f68efc0-01dc-4e55-bffe-c8766df682da",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
                 }
             ],
             "bindings": [
@@ -596,6 +605,17 @@
                     "action": "PitchTrim",
                     "isComposite": false,
                     "isPartOfComposite": true
+                },
+                {
+                    "name": "",
+                    "id": "e16d8ac4-bea4-4f39-8524-32dd4e046193",
+                    "path": "<Keyboard>/f",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "ToggleSas",
+                    "isComposite": false,
+                    "isPartOfComposite": false
                 }
             ]
         }

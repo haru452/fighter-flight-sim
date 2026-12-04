@@ -38,6 +38,8 @@ namespace FlightSim
 
         [Tooltip("Pitch trim speed while the trim key is held, deg/s")]
         [SerializeField] private double pitchTrimDegPerSecond = 0.5;
+        [Tooltip("Stability augmentation (alpha + rate feedback) on at the start; F toggles it in flight")]
+        [SerializeField] private bool sasOnAtStart = false;
 
         private StickShaping _pitchAxis, _rollAxis, _yawAxis;
         private PitchTrim _pitchTrim;
@@ -75,6 +77,7 @@ namespace FlightSim
             _yawAxis = new StickShaping(stickRampPerSecond, stickReturnPerSecond, stickExpo, yawAuthority);
             _pitchTrim = new PitchTrim(pitchTrimDegPerSecond * System.Math.PI / 180.0);
             Session.Recorder = _recorder;
+            Session.Sas.Enabled = sasOnAtStart;
             _throttle = Session.TrimControls.Throttle;
             SetCockpitView(false);
             Outputs = Session.Sim.Outputs(Session.Controls);
@@ -90,6 +93,7 @@ namespace FlightSim
                 if (pilot.ResetPressed) ResetFlight();
                 if (pilot.RecordTogglePressed) ToggleRecording();
                 if (pilot.CameraSwitchPressed) SetCockpitView(!CockpitView);
+                if (pilot.SasTogglePressed) Session.Sas.Enabled = !Session.Sas.Enabled;
                 _throttle += pilot.ThrottleRate * ThrottleRatePerSecond * dt;
                 _throttle = _throttle < 0.0 ? 0.0 : (_throttle > 1.0 ? 1.0 : _throttle);
                 _pitchTrim.Update(pilot.PitchTrim, dt);

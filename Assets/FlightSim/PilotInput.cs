@@ -13,7 +13,7 @@ namespace FlightSim
         [SerializeField] private InputActionAsset actions;
 
         private InputActionMap _map;
-        private InputAction _pitch, _roll, _yaw, _throttle, _record, _camera, _reset, _pitchTrim;
+        private InputAction _pitch, _roll, _yaw, _throttle, _record, _camera, _reset, _pitchTrim, _sas;
 
         public float Pitch { get { return Read(_pitch); } }
         public float Roll { get { return Read(_roll); } }
@@ -24,6 +24,8 @@ namespace FlightSim
         public bool RecordTogglePressed { get { return Pressed(_record); } }
         public bool CameraSwitchPressed { get { return Pressed(_camera); } }
         public bool ResetPressed { get { return Pressed(_reset); } }
+        /// <summary>Stability augmentation on/off (F key).</summary>
+        public bool SasTogglePressed { get { return Pressed(_sas); } }
 
         private void OnEnable()
         {
@@ -41,6 +43,7 @@ namespace FlightSim
             _camera = _map.FindAction("SwitchCamera", true);
             _reset = _map.FindAction("ResetFlight", true);
             _pitchTrim = _map.FindAction("PitchTrim", false);
+            _sas = _map.FindAction("ToggleSas", false);
             _map.Enable();
         }
 

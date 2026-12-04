@@ -9,7 +9,8 @@ namespace FlightSim
     /// UnityEngine-free driver of one simulated F-16: trims at the start condition, then turns frame times into
     /// fixed Simulation.Dt steps (at most MaxStepsPerFrame per frame; time beyond that is dropped so a slow frame
     /// slows the simulation down instead of piling up work). Controls are applied as given (no limiter, no
-    /// auto-level); the optional recorder logs one CSV row before every step.
+    /// auto-level), except that the stability augmentation (<see cref="Sas"/>, off by default) adds its terms at
+    /// every step; the optional recorder logs one CSV row, with the command actually applied, before every step.
     /// </summary>
     public sealed class FlightSession
     {
@@ -30,13 +31,21 @@ namespace FlightSim
             if (!Trim.Converged)
                 throw new System.InvalidOperationException("trim did not converge at " + tasMps + " m/s, " + altitudeM
                                                            + " m, xcg " + xcg + " (cost " + Trim.Cost + ")");
+            Sas = new SimpleSas(SimpleSas.DefaultKAlpha, SimpleSas.DefaultKq, SimpleSas.DefaultKp, SimpleSas.DefaultKr)
+            {
+                Enabled = false,
+                AlphaRefRad = System.Math.Atan2(Trim.State.VelocityBody.Z, Trim.State.VelocityBody.X)
+            };
             Reset();
         }
+
+        /// <summary>Stability augmentation, applied at every step on top of <see cref="Controls"/>. Off by default.</summary>
+        public SimpleSas Sas { get; }
 
         public TrimResult Trim { get; private set; }
         public ControlInputs TrimControls { get { return Trim.Controls; } }
         public Simulation Sim { get; private set; }
-        /// <summary>Command applied by the following steps (as commanded; the core clamps and flags it).</summary>
+        /// <summary>Pilot command for the following steps (the SAS, if on, adds to it; the core clamps and flags it).</summary>
         public ControlInputs Controls { get; set; }
         /// <summary>Steps taken since the start (or the last Reset).</summary>
         public long StepCount { get; private set; }
@@ -68,7 +77,7 @@ namespace FlightSim
 
         private void StepOnce()
         {
-            ControlInputs u = Controls;
+            ControlInputs u = Sas.Apply(Controls, Sim.State);
             if (Recorder != null && Recorder.IsRecording) Recorder.Record(Sim, u);
             Sim.Step(u);
             StepCount++;

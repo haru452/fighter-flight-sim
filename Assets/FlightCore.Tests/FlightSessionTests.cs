@@ -34,6 +34,27 @@ namespace FlightSim.Tests
         }
 
         [Test]
+        public void Sas_is_off_at_the_start_and_damps_a_pitch_kick_when_on()
+        {
+            // Half a second of 5 deg nose-up elevator, then neutral stick; measure the pitch rate left 1.5 s later
+            // (headless: about 0.013 rad/s with SAS, 0.057 rad/s without).
+            double QAfterRelease(bool sasOn)
+            {
+                FlightSession s = NewSession();
+                Assert.That(s.Sas.Enabled, Is.False);
+                s.Sas.Enabled = sasOn;
+                ControlInputs pull = s.TrimControls;
+                pull.ElevatorRad -= 5.0 * System.Math.PI / 180.0;
+                s.Controls = pull;
+                for (int i = 0; i < 5; i++) s.Advance(0.1);
+                s.Controls = s.TrimControls;
+                for (int i = 0; i < 15; i++) s.Advance(0.1);
+                return System.Math.Abs(s.Sim.State.OmegaBody.Y);
+            }
+            Assert.That(QAfterRelease(true), Is.LessThan(0.5 * QAfterRelease(false)));
+        }
+
+        [Test]
         public void Advance_runs_at_most_ten_steps_per_frame_and_drops_the_backlog()
         {
             FlightSession s = NewSession();
