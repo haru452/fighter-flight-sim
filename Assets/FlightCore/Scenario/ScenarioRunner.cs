@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using FlightCore.Aircraft;
 using FlightCore.Atmosphere;
+using FlightCore.Control;
 using FlightCore.Dynamics;
 using FlightCore.Trim;
 
@@ -53,6 +54,7 @@ namespace FlightCore.Scenarios
 
             var sim = new Simulation(eom, trim.State);
             long steps = (long)System.Math.Round(sc.DurationS / Simulation.Dt);
+            if (sc.Autopilot.Count > 0) return RunAutopilot(sc, trim, sim, steps);
             var sb = new StringBuilder(256 * (int)(steps + 2));
             CsvLog.AppendHeader(sb);
 
@@ -84,6 +86,56 @@ namespace FlightCore.Scenarios
                 }
             }
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// Autopilot run: each step the autopilot (default gains and limits) turns the current command into controls,
+        /// the SAS adds its terms when the scenario asks for it, and the result is applied and logged. The command
+        /// starts as holding the trimmed heading, altitude and speed. Same row convention as the manual runs.
+        /// </summary>
+        private static string RunAutopilot(Scenario sc, TrimResult trim, Simulation sim, long steps)
+        {
+            var ap = new Autopilot(new AutopilotGains(), new AutopilotLimits(), trim.Controls);
+            double alphaTrim = System.Math.Atan2(trim.State.VelocityBody.Z, trim.State.VelocityBody.X);
+            var sas = new SimpleSas(SimpleSas.DefaultKAlpha, SimpleSas.DefaultKq, SimpleSas.DefaultKp, SimpleSas.DefaultKr)
+            {
+                Enabled = sc.Sas, AlphaRefRad = alphaTrim
+            };
+            AutopilotCommand cmd = AutopilotCommand.Hold(trim.State.Attitude.ToEuler().psi, sc.TrimAltitudeM, sc.TrimTasMps);
+            cmd.Nz = 1.0;
+            var sb = new StringBuilder(320 * (int)(steps + 2));
+            CsvLog.AppendAutopilotHeader(sb);
+
+            int next = 0;
+            ControlInputs last = trim.Controls; // outputs before the first step are evaluated with the trim controls
+            FlightFlags flags = new FlightFlags();
+            for (long k = 0; k <= steps; k++)
+            {
+                double t = k * Simulation.Dt;
+                while (next < sc.Autopilot.Count && sc.Autopilot[next].T <= t + 1e-9)
+                    Apply(sc.Autopilot[next++], ref cmd);
+                ControlInputs u = sas.Apply(ap.Update(cmd, sim.State, sim.Outputs(last), Simulation.Dt), sim.State);
+                CsvLog.AppendAutopilotRow(sb, k, sim.State, sim.Outputs(u), u, k == 0 ? new FlightFlags() : flags,
+                                          cmd, ap.Status);
+                if (k < steps)
+                {
+                    sim.Step(u);
+                    flags = sim.Flags;
+                    last = u;
+                }
+            }
+            return sb.ToString();
+        }
+
+        private static void Apply(ScenarioAutopilot e, ref AutopilotCommand cmd)
+        {
+            if (e.HeadingDeg.HasValue || e.AltitudeM.HasValue) cmd.Mode = AutopilotMode.Outer;
+            if (e.Nz.HasValue || e.BankDeg.HasValue) cmd.Mode = AutopilotMode.Inner;
+            if (e.HeadingDeg.HasValue) cmd.HeadingRad = e.HeadingDeg.Value * Units.DegToRad;
+            if (e.AltitudeM.HasValue) cmd.AltitudeM = e.AltitudeM.Value;
+            if (e.TasMps.HasValue) cmd.TasMps = e.TasMps.Value;
+            if (e.Nz.HasValue) cmd.Nz = e.Nz.Value;
+            if (e.BankDeg.HasValue) cmd.BankRad = e.BankDeg.Value * Units.DegToRad;
         }
     }
 }

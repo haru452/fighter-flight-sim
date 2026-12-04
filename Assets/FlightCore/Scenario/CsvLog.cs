@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using FlightCore.Control;
 using FlightCore.Dynamics;
 
 namespace FlightCore.Scenarios
@@ -28,15 +29,44 @@ namespace FlightCore.Scenarios
                  | (f.ControlClamped ? 4 : 0) | (f.EngineOutOfRange ? 8 : 0);
         }
 
+        /// <summary>Columns added after <see cref="Header"/> in autopilot runs only (SI units, radians).</summary>
+        public const string AutopilotHeader = "cmd_heading,cmd_altitude,cmd_tas,cmd_nz,cmd_bank,ap_limits";
+
         public static void AppendHeader(StringBuilder sb)
         {
             sb.Append(Header).Append('\n');
+        }
+
+        public static void AppendAutopilotHeader(StringBuilder sb)
+        {
+            sb.Append(Header).Append(',').Append(AutopilotHeader).Append('\n');
         }
 
         /// <param name="step">Integer step index; t = step * Simulation.Dt printed with 2 decimals.</param>
         /// <param name="controls">Commands logged on this row (as commanded, before clamping).</param>
         public static void AppendRow(StringBuilder sb, long step, AircraftState s, FlightOutputs o,
                                      ControlInputs controls, FlightFlags flags)
+        {
+            AppendFields(sb, step, s, o, controls, flags);
+            sb.Append('\n');
+        }
+
+        /// <summary>
+        /// Row of an autopilot run: the normal columns, then the targets as given (heading, altitude, TAS), the
+        /// load factor and bank the inner loops flew (after the limits) and the limit bits (AutopilotStatus.Mask).
+        /// </summary>
+        public static void AppendAutopilotRow(StringBuilder sb, long step, AircraftState s, FlightOutputs o,
+                                              ControlInputs controls, FlightFlags flags, AutopilotCommand cmd,
+                                              AutopilotStatus status)
+        {
+            AppendFields(sb, step, s, o, controls, flags);
+            D(sb, cmd.HeadingRad); D(sb, cmd.AltitudeM); D(sb, cmd.TasMps);
+            D(sb, status.NzCommand); D(sb, status.BankCommandRad);
+            sb.Append(',').Append(status.Mask.ToString(CultureInfo.InvariantCulture)).Append('\n');
+        }
+
+        private static void AppendFields(StringBuilder sb, long step, AircraftState s, FlightOutputs o,
+                                         ControlInputs controls, FlightFlags flags)
         {
             // step * 0.01 with 2 decimals, built from integer parts so there is no double rounding.
             sb.Append((step / 100).ToString(CultureInfo.InvariantCulture)).Append('.')
@@ -49,7 +79,7 @@ namespace FlightCore.Scenarios
             D(sb, o.LoadFactorG); D(sb, o.ThrustN);
             D(sb, controls.Throttle); D(sb, controls.ElevatorRad); D(sb, controls.AileronRad); D(sb, controls.RudderRad);
             D(sb, s.PowerLevel);
-            sb.Append(',').Append(FlagsMask(flags).ToString(CultureInfo.InvariantCulture)).Append('\n');
+            sb.Append(',').Append(FlagsMask(flags).ToString(CultureInfo.InvariantCulture));
         }
 
         private static void D(StringBuilder sb, double v)
