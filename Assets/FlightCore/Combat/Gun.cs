@@ -81,6 +81,16 @@ namespace FlightCore.Combat
             _fired = 0;
         }
 
+        /// <summary>
+        /// Back end of a round's tracer streak drawn as streakS of its travel: never further back than the round has
+        /// flown, so a round just fired starts at the muzzle instead of streaking out from behind the shooter.
+        /// </summary>
+        public static Vec3 StreakTailNed(in Bullet b, double streakS)
+        {
+            double s = b.AgeS < streakS ? b.AgeS : streakS;
+            return b.PositionNed - b.VelocityNed * s;
+        }
+
         private void Fire(in AircraftState shooter)
         {
             Vec3 nose = shooter.Attitude.RotateBodyToEarth(new Vec3(1.0, 0.0, 0.0));
