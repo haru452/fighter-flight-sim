@@ -12,11 +12,10 @@ namespace FlightSim
     /// </summary>
     public class DebugOverlay : MonoBehaviour
     {
-        private const double MpsToKt = 1.0 / 0.514444;
+        private const double MpsToKt = OverlayText.MpsToKt;
         private const double MToFt = 1.0 / 0.3048;
-        private const double RadToDeg = 1.0 / Units.DegToRad;
 
-        [SerializeField] private FlightSimRunner runner;
+        [SerializeField] private FlightRunnerBase runner;
         [SerializeField] private int fontSize = 16;
         [Tooltip("STALL shows above this alpha [deg]. 37 = peak lift of the F-16 tables.")]
         [SerializeField] private float stallAlphaDeg = 37f;
@@ -71,25 +70,18 @@ namespace FlightSim
             Line("G (nz)", Fmt(o.LoadFactorG, "F2"));
             Line("Thrust", Fmt(o.ThrustN / 1000.0, "F1") + " kN", f.EngineOutOfRange);
             Line("Throttle", Fmt(u.Throttle * 100.0, "F0") + " %   power " + Fmt(session.Sim.State.PowerLevel, "F0") + " %");
-            double trimEl = runner.PitchTrim != null ? runner.PitchTrim.Apply(session.TrimControls).ElevatorRad
-                                                     : session.TrimControls.ElevatorRad;
-            Line("Elevator", Deg(u.ElevatorRad) + "  (trim " + Deg(trimEl) + ",  [ ] to trim)");
-            PilotInput p = runner.Pilot;
-            if (p != null)
-                Line("Stick raw P/R/Y/Thr", Fmt(p.Pitch, "F3") + " / " + Fmt(p.Roll, "F3") + " / " + Fmt(p.Yaw, "F3")
-                     + " / " + Fmt(p.ThrottleRate, "F3"));
-            Line("Devices", DeviceNames());
+            Line("Elevator", Deg(u.ElevatorRad) + runner.ElevatorNote);
             Line("Aileron", Deg(u.AileronRad));
             Line("Rudder", Deg(u.RudderRad));
             Line("Roll/Pitch/Yaw", Deg(o.Phi) + " / " + Deg(o.Theta) + " / " + Deg(o.Psi));
+            runner.AppendStatusLines(_sb);
             _sb.Append('\n');
             _sb.Append(runner.IsRecording
                 ? "<color=red>REC " + runner.RecordedSeconds.ToString("F1") + " s</color>"
                 : "REC off").Append("   camera: ").Append(runner.CockpitView ? "cockpit" : "chase")
                .Append("   SAS: ").Append(session.Sas.Enabled ? "<color=lime>ON</color>" : "off").Append('\n');
             if (runner.LastSavedPath != null) _sb.Append("saved: ").Append(runner.LastSavedPath).Append('\n');
-            _sb.Append("<size=").Append(fontSize - 3).Append(">W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl throttle  ")
-               .Append("[ ] pitch trim  F SAS  R record  C camera  Backspace reset</size>");
+            _sb.Append("<size=").Append(fontSize - 3).Append('>').Append(runner.KeyHelp).Append("</size>");
 
             GUI.Box(new Rect(6, 6, 470, 30 + 22 * 20), GUIContent.none);
             GUI.Label(new Rect(14, 10, 460, 22 * 20 + 20), _sb.ToString(), _style);
@@ -100,6 +92,28 @@ namespace FlightSim
             if (flags != null) GUI.Label(new Rect(490, 10, 700, 40), "DATA OUT OF RANGE: " + flags, _alert);
             if (f.ControlClamped)
                 GUI.Label(new Rect(490, 40, 700, 30), "<color=orange>control command clamped to actuator limit</color>", _style);
+            DrawDimming(runner.ScreenDimming);
+        }
+
+        /// <summary>
+        /// Pilot vision under G (manual scene): black frame growing in from the edges plus an overall darkening,
+        /// drawn over everything. 1 = black.
+        /// </summary>
+        private static void DrawDimming(double dimming)
+        {
+            if (dimming <= 0.0) return;
+            float d = (float)dimming;
+            Color old = GUI.color;
+            float w = Screen.width, h = Screen.height;
+            float edge = d * Mathf.Min(w, h) * 0.5f;
+            GUI.color = new Color(0f, 0f, 0f, 0.9f);
+            GUI.DrawTexture(new Rect(0, 0, w, edge), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(0, h - edge, w, edge), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(0, 0, edge, h), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(w - edge, 0, edge, h), Texture2D.whiteTexture);
+            GUI.color = new Color(0f, 0f, 0f, d * d);
+            GUI.DrawTexture(new Rect(0, 0, w, h), Texture2D.whiteTexture);
+            GUI.color = old;
         }
 
         /// <summary>
@@ -176,10 +190,7 @@ namespace FlightSim
 
         private void Line(string label, string value, bool red = false)
         {
-            _sb.Append(label).Append(": ");
-            if (red) _sb.Append("<color=red>").Append(value).Append("</color>");
-            else _sb.Append(value);
-            _sb.Append('\n');
+            OverlayText.Line(_sb, label, value, red);
         }
 
         private static string FlagText(FlightFlags f)
@@ -192,25 +203,14 @@ namespace FlightSim
             return parts.ToString().TrimEnd();
         }
 
-        private static string DeviceNames()
-        {
-            var sb = new StringBuilder();
-            foreach (UnityEngine.InputSystem.InputDevice d in UnityEngine.InputSystem.InputSystem.devices)
-            {
-                if (sb.Length > 0) sb.Append(", ");
-                sb.Append(d.displayName ?? d.name);
-            }
-            return sb.ToString();
-        }
-
         private static string Deg(double rad)
         {
-            return Fmt(rad * RadToDeg, "F1") + " deg";
+            return OverlayText.Deg(rad);
         }
 
         private static string Fmt(double v, string format)
         {
-            return v.ToString(format, System.Globalization.CultureInfo.InvariantCulture);
+            return OverlayText.Fmt(v, format);
         }
     }
 }

@@ -1,0 +1,23 @@
+{
+  "name": "bank_step_xcg030",
+  "atmosphere": "isa1976",
+  "xcg": 0.3,
+  "trim": {
+    "tasMps": 150.0,
+    "altitudeM": 3000.0
+  },
+  "durationS": 15.0,
+  "sas": true,
+  "autopilot": [
+    {
+      "t": 0,
+      "nz": 1,
+      "bankDeg": 0,
+      "tasMps": 150
+    },
+    {
+      "t": 5,
+      "bankDeg": 45
+    }
+  ]
+}

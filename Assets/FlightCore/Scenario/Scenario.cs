@@ -14,6 +14,16 @@ namespace FlightCore.Scenarios
         public double? Throttle;
     }
 
+    /// <summary>
+    /// One autopilot command change. Null = not given (keeps the previous value). A row with headingDeg or altitudeM
+    /// switches to the outer (heading/altitude/speed) command, a row with nz or bankDeg to the inner (G/bank) one.
+    /// </summary>
+    public sealed class ScenarioAutopilot
+    {
+        public double T;
+        public double? HeadingDeg, AltitudeM, TasMps, Nz, BankDeg;
+    }
+
     /// <summary>A scripted run: trim condition, duration and step-wise control deltas from trim.</summary>
     public sealed class Scenario
     {
@@ -29,13 +39,17 @@ namespace FlightCore.Scenarios
 
         /// <summary>Sorted by T (stable).</summary>
         public List<ScenarioInput> Inputs = new List<ScenarioInput>();
+        /// <summary>SAS (SimpleSas default gains) on under the controls. Default false.</summary>
+        public bool Sas;
+        /// <summary>Autopilot command changes, sorted by T (stable). Empty = no autopilot (manual inputs only).</summary>
+        public List<ScenarioAutopilot> Autopilot = new List<ScenarioAutopilot>();
 
         /// <summary>Parses the scenario JSON. Throws FormatException with a clear message on any problem.</summary>
         public static Scenario Parse(string json)
         {
             var root = MiniJson.Parse(json) as Dictionary<string, object>;
             if (root == null) throw new FormatException("scenario: top level must be a JSON object");
-            CheckKeys(root, "scenario", "name", "atmosphere", "xcg", "trim", "durationS", "inputs");
+            CheckKeys(root, "scenario", "name", "atmosphere", "xcg", "trim", "durationS", "inputs", "sas", "autopilot");
             var s = new Scenario();
             s.Name = Str(root, "name", "scenario");
             s.Atmosphere = Str(root, "atmosphere", "isa1976");
@@ -69,16 +83,49 @@ namespace FlightCore.Scenarios
                     inp.Throttle = Opt(e, "throttle");
                     s.Inputs.Add(inp);
                 }
-                // stable insertion sort by T
-                for (int i = 1; i < s.Inputs.Count; i++)
+                SortByT(s.Inputs, e => e.T);
+            }
+
+            object sas = Get(root, "sas");
+            if (sas != null)
+            {
+                if (!(sas is bool)) throw new FormatException("scenario: 'sas' must be true or false");
+                s.Sas = (bool)sas;
+            }
+
+            object ap = Get(root, "autopilot");
+            if (ap != null)
+            {
+                if (arr != null) throw new FormatException("scenario: give either 'inputs' or 'autopilot', not both");
+                var list = ap as List<object>;
+                if (list == null) throw new FormatException("scenario: 'autopilot' must be an array");
+                foreach (object o in list)
                 {
-                    ScenarioInput x = s.Inputs[i];
-                    int j = i - 1;
-                    while (j >= 0 && s.Inputs[j].T > x.T) { s.Inputs[j + 1] = s.Inputs[j]; j--; }
-                    s.Inputs[j + 1] = x;
+                    var e = o as Dictionary<string, object>;
+                    if (e == null) throw new FormatException("scenario: each autopilot entry must be an object");
+                    CheckKeys(e, "autopilot entry", "t", "headingDeg", "altitudeM", "tasMps", "nz", "bankDeg");
+                    s.Autopilot.Add(new ScenarioAutopilot
+                    {
+                        T = Num(e, "t", 0.0, true),
+                        HeadingDeg = Opt(e, "headingDeg"), AltitudeM = Opt(e, "altitudeM"), TasMps = Opt(e, "tasMps"),
+                        Nz = Opt(e, "nz"), BankDeg = Opt(e, "bankDeg")
+                    });
                 }
+                SortByT(s.Autopilot, e => e.T);
             }
             return s;
+        }
+
+        // Stable insertion sort by time.
+        private static void SortByT<T>(List<T> items, Func<T, double> time)
+        {
+            for (int i = 1; i < items.Count; i++)
+            {
+                T x = items[i];
+                int j = i - 1;
+                while (j >= 0 && time(items[j]) > time(x)) { items[j + 1] = items[j]; j--; }
+                items[j + 1] = x;
+            }
         }
 
         private static void CheckKeys(Dictionary<string, object> d, string where, params string[] allowed)

@@ -1,29 +1,20 @@
-using System;
-using FlightCore.Atmosphere;
-using FlightCore.Dynamics;
+using System.Text;
 using UnityEngine;
 
 namespace FlightSim
 {
     /// <summary>
-    /// Flies the headless core in the scene. Starts trimmed (ISA, xcg 0.30, 150 m/s, 3000 m); every frame it reads the
-    /// pilot, accumulates Time.deltaTime and runs Simulation.Step every Simulation.Dt (at most 10 steps per frame,
-    /// see FlightSession), then places the aircraft through CoordinateBridge. No limiter or auto-level anywhere.
-    /// Recording (CsvRecorder) is written to Application.persistentDataPath when stopped, on reset and on exit.
+    /// Manual flight (FlightTest scene). Starts trimmed at the AircraftConfig condition; every frame it reads the pilot
+    /// (stick shaping, pitch trim, throttle rate) and sets the controls, then the base class steps the core and places
+    /// the aircraft. No limiter or auto-level anywhere; the SAS is off at the start unless sasOnAtStart, F toggles it.
     /// </summary>
     [DefaultExecutionOrder(-100)]
-    public class FlightSimRunner : MonoBehaviour
+    public class FlightSimRunner : FlightRunnerBase
     {
         /// <summary>Throttle change per second at full throttle-axis deflection.</summary>
         public const double ThrottleRatePerSecond = 0.5;
 
         [SerializeField] private PilotInput pilot;
-        [SerializeField] private Transform aircraft;
-        [SerializeField] private Camera chaseCamera;
-        [SerializeField] private Camera cockpitCamera;
-        [SerializeField] private double xcg = 0.30;
-        [SerializeField] private double startTasMps = 150.0;
-        [SerializeField] private double startAltitudeM = 3000.0;
 
         [Header("Stick feel (cockpit side only; see StickShaping)")]
         [Tooltip("Stick travel per second while a key/axis is pushed outward (2 = full in 0.5 s)")]
@@ -41,126 +32,99 @@ namespace FlightSim
         [Tooltip("Stability augmentation (alpha + rate feedback) on at the start; F toggles it in flight")]
         [SerializeField] private bool sasOnAtStart = false;
 
+        [Header("Pilot (human in the cockpit; not used for AI aircraft)")]
+        [Tooltip("G the pilot tolerates (about 9 with a G-suit and straining manoeuvre). Above it the screen greys out, "
+                 + "blacks out and the pilot loses consciousness (stick neutral) until recovery.")]
+        [SerializeField] private double gToleranceG = 9.0;
+
         private StickShaping _pitchAxis, _rollAxis, _yawAxis;
         private PitchTrim _pitchTrim;
-        public PitchTrim PitchTrim { get { return _pitchTrim; } }
-
-        private readonly CsvRecorder _recorder = new CsvRecorder();
         private double _throttle;
+        private GTolerance _gTolerance;
 
-        public FlightSession Session { get; private set; }
+        public GTolerance PilotG { get { return _gTolerance; } }
+
+        public override double ScreenDimming { get { return _gTolerance != null ? _gTolerance.Dimming : 0.0; } }
+
+        public PitchTrim PitchTrim { get { return _pitchTrim; } }
         public PilotInput Pilot { get { return pilot; } }
 
-        /// <summary>Outputs at the current state with the last applied command (display only).</summary>
-        public FlightOutputs Outputs { get; private set; }
-        public bool IsRecording { get { return _recorder.IsRecording; } }
-        public double RecordedSeconds { get { return _recorder.Seconds; } }
-        public string LastSavedPath { get; private set; }
-        public bool CockpitView { get; private set; }
-        public string StartError { get; private set; }
-
-        private void Start()
+        public override string KeyHelp
         {
-            try
+            get { return "W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl throttle  [ ] pitch trim  F SAS  R record  C camera  Backspace reset"; }
+        }
+
+        public override string ElevatorNote
+        {
+            get
             {
-                Session = new FlightSession(FlightDataLoader.LoadF16(), new Isa1976(), xcg, startTasMps, startAltitudeM);
+                double trimEl = _pitchTrim != null ? _pitchTrim.Apply(Session.TrimControls).ElevatorRad
+                                                   : Session.TrimControls.ElevatorRad;
+                return "  (trim " + OverlayText.Deg(trimEl) + ",  [ ] to trim)";
             }
-            catch (Exception e)
-            {
-                StartError = e.Message;
-                Debug.LogError("FlightSimRunner: could not start: " + e);
-                enabled = false;
-                return;
-            }
+        }
+
+        public override void AppendStatusLines(StringBuilder sb)
+        {
+            if (pilot != null)
+                OverlayText.Line(sb, "Stick raw P/R/Y/Thr", OverlayText.Fmt(pilot.Pitch, "F3") + " / "
+                                 + OverlayText.Fmt(pilot.Roll, "F3") + " / " + OverlayText.Fmt(pilot.Yaw, "F3") + " / "
+                                 + OverlayText.Fmt(pilot.ThrottleRate, "F3"));
+            OverlayText.Line(sb, "Devices", DeviceNames());
+            if (_gTolerance != null && _gTolerance.Stage != GStage.Normal)
+                OverlayText.Line(sb, "Pilot", _gTolerance.Stage.ToString(), true);
+        }
+
+        protected override void OnSessionStarted()
+        {
             _pitchAxis = new StickShaping(stickRampPerSecond, stickReturnPerSecond, stickExpo, pitchAuthority);
             _rollAxis = new StickShaping(stickRampPerSecond, stickReturnPerSecond, stickExpo, rollAuthority);
             _yawAxis = new StickShaping(stickRampPerSecond, stickReturnPerSecond, stickExpo, yawAuthority);
             _pitchTrim = new PitchTrim(pitchTrimDegPerSecond * System.Math.PI / 180.0);
-            Session.Recorder = _recorder;
             Session.Sas.Enabled = sasOnAtStart;
             _throttle = Session.TrimControls.Throttle;
-            SetCockpitView(false);
-            Outputs = Session.Sim.Outputs(Session.Controls);
-            PlaceAircraft();
+            _gTolerance = new GTolerance(gToleranceG);
         }
 
-        private void Update()
+        protected override void ApplyControls(double dt)
         {
-            if (Session == null) return;
-            float dt = Time.deltaTime;
-            if (pilot != null)
-            {
-                if (pilot.ResetPressed) ResetFlight();
-                if (pilot.RecordTogglePressed) ToggleRecording();
-                if (pilot.CameraSwitchPressed) SetCockpitView(!CockpitView);
-                if (pilot.SasTogglePressed) Session.Sas.Enabled = !Session.Sas.Enabled;
-                _throttle += pilot.ThrottleRate * ThrottleRatePerSecond * dt;
-                _throttle = _throttle < 0.0 ? 0.0 : (_throttle > 1.0 ? 1.0 : _throttle);
-                _pitchTrim.Update(pilot.PitchTrim, dt);
-                Session.Controls = ControlMapping.Map(_pitchTrim.Apply(Session.TrimControls), _pitchAxis.Update(pilot.Pitch, dt),
-                                                      _rollAxis.Update(pilot.Roll, dt), _yawAxis.Update(pilot.Yaw, dt),
-                                                      _throttle);
-            }
-            Session.Advance(dt);
-            Outputs = Session.Sim.Outputs();
-            PlaceAircraft();
+            if (pilot == null) return;
+            if (pilot.ResetPressed) ResetFlight();
+            if (pilot.RecordTogglePressed) ToggleRecording();
+            if (pilot.CameraSwitchPressed) SetCockpitView(!CockpitView);
+            if (pilot.SasTogglePressed) Session.Sas.Enabled = !Session.Sas.Enabled;
+            _throttle += pilot.ThrottleRate * ThrottleRatePerSecond * dt;
+            _throttle = _throttle < 0.0 ? 0.0 : (_throttle > 1.0 ? 1.0 : _throttle);
+            _pitchTrim.Update(pilot.PitchTrim, dt);
+            _gTolerance.Update(Outputs.LoadFactorG, dt);
+            // Unconscious pilot: the stick goes back to neutral (trim and throttle stay where they were).
+            bool awake = _gTolerance.Stage != GStage.GLoc;
+            Session.Controls = ControlMapping.Map(_pitchTrim.Apply(Session.TrimControls),
+                                                  _pitchAxis.Update(awake ? pilot.Pitch : 0f, dt),
+                                                  _rollAxis.Update(awake ? pilot.Roll : 0f, dt),
+                                                  _yawAxis.Update(awake ? pilot.Yaw : 0f, dt), _throttle);
         }
 
-        private void OnDisable()
+        public override void ResetFlight()
         {
-            StopRecording();
-        }
-
-        public void ToggleRecording()
-        {
-            if (_recorder.IsRecording) StopRecording();
-            else
-            {
-                _recorder.Begin();
-                Debug.Log("FlightSimRunner: recording started");
-            }
-        }
-
-        public void ResetFlight()
-        {
-            StopRecording();
-            Session.Reset();
+            base.ResetFlight();
             _throttle = Session.TrimControls.Throttle;
             _pitchAxis.Reset();
             _rollAxis.Reset();
             _yawAxis.Reset();
             _pitchTrim.Reset();
+            _gTolerance.Reset();
         }
 
-        private void StopRecording()
+        private static string DeviceNames()
         {
-            if (Session == null || !_recorder.IsRecording) return;
-            string csv = _recorder.End(Session);
-            try
+            var sb = new StringBuilder();
+            foreach (UnityEngine.InputSystem.InputDevice d in UnityEngine.InputSystem.InputSystem.devices)
             {
-                LastSavedPath = CsvRecorder.Save(csv, Application.persistentDataPath);
-                Debug.Log("FlightSimRunner: recording saved to " + LastSavedPath);
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append(d.displayName ?? d.name);
             }
-            catch (Exception e)
-            {
-                LastSavedPath = "save failed: " + e.Message;
-                Debug.LogError("FlightSimRunner: could not save the recording: " + e);
-            }
-        }
-
-        private void SetCockpitView(bool cockpit)
-        {
-            CockpitView = cockpit;
-            if (chaseCamera != null) chaseCamera.enabled = !cockpit;
-            if (cockpitCamera != null) cockpitCamera.enabled = cockpit;
-        }
-
-        private void PlaceAircraft()
-        {
-            if (aircraft == null) return;
-            AircraftState s = Session.Sim.State;
-            aircraft.SetPositionAndRotation(CoordinateBridge.NedToUnity(s.PositionNed),
-                                            CoordinateBridge.AttitudeToUnity(s.Attitude));
+            return sb.ToString();
         }
     }
 }

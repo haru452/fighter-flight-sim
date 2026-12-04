@@ -1,5 +1,6 @@
 using FlightCore.Aircraft;
 using FlightCore.Atmosphere;
+using FlightCore.Control;
 using FlightCore.Dynamics;
 using FlightCore.Trim;
 
@@ -20,8 +21,17 @@ namespace FlightSim
         private readonly IAtmosphere _atm;
         private readonly double _xcg;
         private double _accumulated;
+        private ControlInputs _lastApplied; // the command of the last step (the outputs the autopilot reads use it)
 
         public FlightSession(F16Data data, IAtmosphere atm, double xcg, double tasMps, double altitudeM)
+            : this(data, atm, xcg, tasMps, altitudeM,
+                   SimpleSas.DefaultKAlpha, SimpleSas.DefaultKq, SimpleSas.DefaultKp, SimpleSas.DefaultKr)
+        {
+        }
+
+        /// <summary>Same, with the SAS gains given (e.g. from an AircraftConfig asset).</summary>
+        public FlightSession(F16Data data, IAtmosphere atm, double xcg, double tasMps, double altitudeM,
+                             double sasKAlpha, double sasKq, double sasKp, double sasKr)
         {
             _data = data;
             _atm = atm;
@@ -31,13 +41,21 @@ namespace FlightSim
             if (!Trim.Converged)
                 throw new System.InvalidOperationException("trim did not converge at " + tasMps + " m/s, " + altitudeM
                                                            + " m, xcg " + xcg + " (cost " + Trim.Cost + ")");
-            Sas = new SimpleSas(SimpleSas.DefaultKAlpha, SimpleSas.DefaultKq, SimpleSas.DefaultKp, SimpleSas.DefaultKr)
+            Sas = new SimpleSas(sasKAlpha, sasKq, sasKp, sasKr)
             {
                 Enabled = false,
                 AlphaRefRad = System.Math.Atan2(Trim.State.VelocityBody.Z, Trim.State.VelocityBody.X)
             };
             Reset();
         }
+
+        /// <summary>
+        /// Autopilot, or null for manual flight. When set, every step it replaces <see cref="Controls"/> with its own
+        /// command for <see cref="Command"/> (the SAS then adds its terms as usual).
+        /// </summary>
+        public Autopilot Autopilot { get; set; }
+        /// <summary>What the autopilot is asked to do (used only when <see cref="Autopilot"/> is set).</summary>
+        public AutopilotCommand Command { get; set; }
 
         /// <summary>Stability augmentation, applied at every step on top of <see cref="Controls"/>. Off by default.</summary>
         public SimpleSas Sas { get; }
@@ -56,6 +74,8 @@ namespace FlightSim
         {
             Sim = SimulationFactory.CreateF16(_data, _atm, _xcg, Trim.State);
             Controls = Trim.Controls;
+            _lastApplied = Trim.Controls;
+            if (Autopilot != null) Autopilot.Reset(Trim.Controls);
             StepCount = 0;
             _accumulated = 0.0;
         }
@@ -77,7 +97,10 @@ namespace FlightSim
 
         private void StepOnce()
         {
+            if (Autopilot != null)
+                Controls = Autopilot.Update(Command, Sim.State, Sim.Outputs(_lastApplied), Simulation.Dt);
             ControlInputs u = Sas.Apply(Controls, Sim.State);
+            _lastApplied = u;
             if (Recorder != null && Recorder.IsRecording) Recorder.Record(Sim, u);
             Sim.Step(u);
             StepCount++;
