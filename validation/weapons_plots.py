@@ -6,7 +6,8 @@ usage:
 
 writes <prefix>_straight.png (speed, Mach, range against time at 3000 m and 9000 m, with the thrust steps),
 <prefix>_turn.png (speed lost in a steady 20 G turn after burnout) and <prefix>_pn.png (proportional
-navigation example: lateral acceleration and range to go).
+navigation example: lateral acceleration and range to go) and <prefix>_flares.png (fraction of missiles that
+miss by more than 3 m against when the target drops its flares, from behind and head-on).
 """
 import argparse
 import sys
@@ -77,6 +78,24 @@ def plot_pn(src: Path, out: Path) -> None:
     plt.close(fig)
 
 
+def plot_flares(src: Path, out: Path) -> None:
+    df = pd.read_csv(src / "flare_timing.csv")
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    ax.plot(df["flare_tgo_s"], df["miss_rear"] * 100.0, marker="o", label="break + flares, missile from behind")
+    ax.plot(df["flare_tgo_s"], df["miss_head"] * 100.0, marker="s", label="break + flares, missile head-on")
+    ax.plot(df["flare_tgo_s"], df["miss_rear_break_only"] * 100.0, color="grey", ls="--",
+            label="break only (from behind)")
+    ax.set_xlabel("flares dropped this long before impact (s)")
+    ax.set_ylabel("missiles missing by > 3 m (%)")
+    ax.set_ylim(-5, 105)
+    ax.set_title("When to drop flares (4 G break 1.5 s before impact, 200 seeds each)")
+    ax.grid(True, alpha=0.3)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(out, dpi=110)
+    plt.close(fig)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("src", type=Path, help="folder with the --weapons-report CSVs")
@@ -87,6 +106,7 @@ def main(argv=None) -> int:
     plot_straight(a.src, Path(f"{prefix}_straight.png"))
     plot_turn(a.src, Path(f"{prefix}_turn.png"))
     plot_pn(a.src, Path(f"{prefix}_pn.png"))
+    plot_flares(a.src, Path(f"{prefix}_flares.png"))
     return 0
 
 

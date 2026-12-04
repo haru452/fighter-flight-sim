@@ -2,8 +2,9 @@
 
 ## 武器の試し撃ち（段階 3 の準備）: 実装済み、Unity での確認待ち（ブランチ `feat/weapons-test`）
 - 計画: docs/superpowers/plans/2026-12-04-weapons-test.md、結果: docs/validation/weapons.md、手順: flight-test-manual.md の「武器の試し撃ち」
-- テストの数: headless 171 個、pytest 47 個（12/4 に全部通った）。Unity の EditMode は 60 個（足した WeaponsRange の 10 個は Unity の外の .NET で回して通った。Unity ではまだ回していない）
-- 本人がやること: FlightSim → Build FlightTest Scene、EditMode の Run All、再生して Space・M・T・Backspace。よければ develop にマージ
+- テストの数: headless 195 個、pytest 48 個（12/4 に全部通った）。Unity の EditMode は 63 個（足した WeaponsRange の 13 個は Unity の外の .NET で回して通った。Unity ではまだ回していない）
+- 続けて、シーカーの雑音とフレア（明るさの重心・探し直し、G キー）を足した。計画: docs/superpowers/plans/2026-12-04-flares-seeker-noise.md
+- 本人がやること: FlightSim → Build FlightTest Scene、EditMode の Run All、再生して Space・M・T・G・Backspace。よければ develop にマージ
 - 次は段階 3（空戦の環境）の設計と計画
 
 ## 段階 2（オートパイロット）: 完了（2026-12-04 に develop へマージ）

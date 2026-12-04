@@ -12,6 +12,7 @@ FILES = {
     "missile_straight_9000.csv": ["t", "x", "alt", "speed", "mach", "mass", "thrust"],
     "missile_turn_20g.csv": ["t", "speed_straight", "speed_turn", "g_turn"],
     "pn_example.csv": ["t", "accel_g", "range"],
+    "flare_timing.csv": ["flare_tgo_s", "miss_rear", "miss_head", "miss_rear_break_only"],
 }
 
 
@@ -24,7 +25,7 @@ def report(tmp_path_factory):
     return out
 
 
-def test_report_writes_the_four_csvs_with_their_columns(report):
+def test_report_writes_the_csvs_with_their_columns(report):
     for name, cols in FILES.items():
         df = pd.read_csv(report / name)
         assert list(df.columns) == cols, name
@@ -65,4 +66,13 @@ def test_plots_write_pngs(report, tmp_path):
                           str(tmp_path / "weapons")], capture_output=True, text=True, timeout=300)
     assert res.returncode == 0, res.stderr
     pngs = sorted(p.name for p in tmp_path.glob("weapons_*.png"))
-    assert pngs == ["weapons_pn.png", "weapons_straight.png", "weapons_turn.png"]
+    assert pngs == ["weapons_flares.png", "weapons_pn.png", "weapons_straight.png", "weapons_turn.png"]
+
+
+def test_flare_timing_late_flares_work_and_head_on_works_better(report):
+    df = pd.read_csv(report / "flare_timing.csv")
+    assert df["flare_tgo_s"].min() == pytest.approx(0.5)
+    assert df["miss_rear"].between(0.0, 1.0).all() and df["miss_head"].between(0.0, 1.0).all()
+    late = df[df["flare_tgo_s"] <= 1.5]
+    assert (late["miss_rear"] > late["miss_rear_break_only"] + 0.3).all()
+    assert df["miss_head"].mean() >= df["miss_rear"].mean()

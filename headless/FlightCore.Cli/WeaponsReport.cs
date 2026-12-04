@@ -17,6 +17,9 @@ namespace FlightCore.Cli
     /// <item>pn_example.csv: the proportional navigation example of the unit tests (Zarchan): textbook missile at
     /// 900 m/s against a 3 G turning target 6 km head-on, N 4, no lag. Columns t, accel_g, range; the last row is
     /// the closest approach.</item>
+    /// <item>flare_timing.csv: EvasionDrill (4 km launch, 150 m/s target breaking at 4 G 1.5 s before impact), the
+    /// fraction of 200 seeds that miss by more than 3 m against the time before impact the flares are dropped
+    /// (0.5 to 10 s), from behind and head-on, with the break-only fraction for reference.</item>
     /// </list>
     /// </summary>
     public static class WeaponsReport
@@ -31,6 +34,7 @@ namespace FlightCore.Cli
             Save(dir, "missile_straight_9000.csv", Straight(9000.0));
             Save(dir, "missile_turn_20g.csv", Turn(3000.0, 20.0));
             Save(dir, "pn_example.csv", PnExample());
+            Save(dir, "flare_timing.csv", FlareTiming());
         }
 
         private static string Straight(double altitudeM)
@@ -113,6 +117,21 @@ namespace FlightCore.Cli
                 if ((int)System.Math.Round(t / dt) % 10 == 0) Row(sb, t, m.State.LateralAccelNed.Length / G0, range);
             }
             Row(sb, t, m.State.LateralAccelNed.Length / G0, m.ClosestM);
+            return sb.ToString();
+        }
+
+        private static string FlareTiming()
+        {
+            const int seeds = 200;
+            const double breakTgo = 1.5;
+            double breakOnly = EvasionDrill.MissFraction(false, breakTgo, -1.0, seeds);
+            var sb = new StringBuilder("flare_tgo_s,miss_rear,miss_head,miss_rear_break_only\n");
+            for (int k = 1; k <= 20; k++)
+            {
+                double tgo = 0.5 * k;
+                Row(sb, tgo, EvasionDrill.MissFraction(false, breakTgo, tgo, seeds),
+                    EvasionDrill.MissFraction(true, breakTgo, tgo, seeds), breakOnly);
+            }
             return sb.ToString();
         }
 
