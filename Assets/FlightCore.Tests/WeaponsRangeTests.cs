@@ -202,6 +202,59 @@ namespace FlightSim.Tests
         }
 
         [Test]
+        public void Holding_G_drops_target_flares()
+        {
+            (FlightSession player, WeaponsRange range) = NewRange();
+            Assert.That(range.TargetFlares.Left, Is.EqualTo(30));
+            range.DropFlares = true;
+            for (int i = 0; i <= 100; i++) player.Advance(0.01); // 0 .. 1.0 s: pairs at 0, 0.5 and 1.0 s
+            Assert.That(range.TargetFlares.Flares.Count, Is.EqualTo(6));
+            Assert.That(range.TargetFlares.Left, Is.EqualTo(24));
+        }
+
+        [Test]
+        public void Reset_clears_flares_and_refills()
+        {
+            (FlightSession player, WeaponsRange range) = NewRange();
+            range.DropFlares = true;
+            Run(player, 0.6);
+            player.Reset();
+            range.Reset();
+            Assert.That(range.TargetFlares.Flares.Count, Is.EqualTo(0));
+            Assert.That(range.TargetFlares.Left, Is.EqualTo(30));
+            Assert.That(range.DropFlares, Is.False);
+        }
+
+        [Test]
+        public void Flares_can_decoy_a_missile()
+        {
+            int decoyed = 0;
+            for (ulong seed = 1; seed <= 20; seed++)
+            {
+                FlightSession player = NewSession();
+                var range = new WeaponsRange(player, NewSession(), new GunConfig(), new MissileConfig(), seed);
+                Assert.That(range.Locked, Is.True);
+                range.FireMissile();
+                Missile m = range.Missiles[0];
+                bool evading = false;
+                for (int i = 0; i < 1500 && m.Status == MissileStatus.Flying; i++)
+                {
+                    Vec3 rel = range.Target.Sim.State.PositionNed - m.State.PositionNed;
+                    double closing = Vec3.Dot(rel, m.State.VelocityNed) / rel.Length;
+                    if (!evading && closing > 1.0 && rel.Length / closing <= 1.5)
+                    {
+                        evading = true;
+                        range.ToggleManeuver();
+                        range.DropFlares = true;
+                    }
+                    player.Advance(0.01);
+                }
+                if (m.WasDecoyed) decoyed++;
+            }
+            Assert.That(decoyed, Is.GreaterThanOrEqualTo(1));
+        }
+
+        [Test]
         public void Only_two_missiles()
         {
             (FlightSession player, WeaponsRange range) = NewRange();

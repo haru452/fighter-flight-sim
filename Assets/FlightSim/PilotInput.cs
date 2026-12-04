@@ -14,7 +14,7 @@ namespace FlightSim
 
         private InputActionMap _map;
         private InputAction _pitch, _roll, _yaw, _throttle, _record, _camera, _reset, _pitchTrim, _sas;
-        private InputAction _fireGun, _fireMissile, _targetManeuver;
+        private InputAction _fireGun, _fireMissile, _targetManeuver, _dropFlares;
 
         public float Pitch { get { return Read(_pitch); } }
         public float Roll { get { return Read(_roll); } }
@@ -33,6 +33,8 @@ namespace FlightSim
         public bool FireMissilePressed { get { return Pressed(_fireMissile); } }
         /// <summary>Weapons range target: break turn / straight (T).</summary>
         public bool TargetManeuverPressed { get { return Pressed(_targetManeuver); } }
+        /// <summary>Weapons range target: flares while held (G).</summary>
+        public bool DropFlaresHeld { get { return _dropFlares != null && _dropFlares.IsPressed(); } }
 
         private void OnEnable()
         {
@@ -54,6 +56,7 @@ namespace FlightSim
             _fireGun = _map.FindAction("FireGun", false);
             _fireMissile = _map.FindAction("FireMissile", false);
             _targetManeuver = _map.FindAction("TargetManeuver", false);
+            _dropFlares = _map.FindAction("DropFlares", false);
             _map.Enable();
         }
 

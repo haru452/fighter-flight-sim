@@ -13,7 +13,8 @@ namespace FlightSim
     /// <summary>
     /// Weapons test range (weapons test design): one target aircraft flown by the autopilot, the player's gun and two
     /// missiles. UnityEngine-free. It steps on the player's <see cref="FlightSession.Stepped"/>, so the target, the
-    /// rounds and the missiles move with the player's fixed 0.01 s steps, in this order: target, gun, missiles.
+    /// rounds and the missiles move with the player's fixed 0.01 s steps, in this order: target, its flares, gun,
+    /// missiles (whose infrared seekers see the target and the burning flares).
     /// <para>
     /// The target starts 1.5 km ahead at the player's altitude and heading, at 150 m/s. Ten gun hits or a missile hit
     /// destroy it: it stops, and 3 s later it comes back 1.5 km ahead. Missiles in flight when the target is destroyed
@@ -36,6 +37,7 @@ namespace FlightSim
         private readonly IAtmosphere _atm = new Isa1976();
         private readonly List<Missile> _missiles = new List<Missile>();
         private readonly List<int> _missileLife = new List<int>(); // the target life each missile was fired at
+        private readonly List<IrSource> _decoys = new List<IrSource>();
         private int _life;              // counts target placements; a missile only sees the life it was fired at
         private int _hitsThisLife;
         private double _deadTimeS;
@@ -50,6 +52,7 @@ namespace FlightSim
             _missileConfig = missile;
             _seed = seed;
             Gun = new Gun(gun, seed);
+            TargetFlares = new FlareDispenser(missile.Ir);
             target.Autopilot = new Autopilot(new AutopilotGains(), new AutopilotLimits { MaxBankRad = BreakBankRad },
                                              target.TrimControls);
             target.Sas.Enabled = true;
@@ -72,6 +75,12 @@ namespace FlightSim
         public TargetManeuver Maneuver { get; private set; }
         /// <summary>Gun trigger, held while true.</summary>
         public bool Trigger { get; set; }
+        /// <summary>The target's flares (30, see IrConfig).</summary>
+        public FlareDispenser TargetFlares { get; }
+        /// <summary>The missile (and seeker / flare) settings in use.</summary>
+        public MissileConfig MissileSettings { get { return _missileConfig; } }
+        /// <summary>Target flare button, held while true (G key): a pair at once, then a pair every 0.5 s.</summary>
+        public bool DropFlares { get; set; }
 
         /// <summary>The seeker would see the target: within the gimbal angle of the nose and the lock range.</summary>
         public bool Locked
@@ -143,6 +152,8 @@ namespace FlightSim
         public void Reset()
         {
             Gun.Reset();
+            TargetFlares.Reset();
+            DropFlares = false;
             _missiles.Clear();
             _missileLife.Clear();
             MissilesLeft = MissileCount;
@@ -189,6 +200,17 @@ namespace FlightSim
             }
             AircraftState after = Target.Sim.State;
             Vec3 targetVel = after.Attitude.RotateBodyToEarth(after.VelocityBody);
+            Vec3 targetTail = after.Attitude.RotateBodyToEarth(new Vec3(-1.0, 0.0, 0.0));
+
+            // Flares: dropped only while the target flies; those already out burn on after a kill.
+            TargetFlares.Step(DropFlares && TargetAlive, after, g, dt);
+            _decoys.Clear();
+            foreach (Flare f in TargetFlares.Flares)
+                _decoys.Add(new IrSource
+                {
+                    PositionNed = f.PositionNed, VelocityNed = f.VelocityNed,
+                    Intensity = Infrared.FlareIntensity(_missileConfig.Ir, f.AgeS)
+                });
 
             int hits = Gun.Step(Trigger, _player.Sim.State, before.PositionNed, after.PositionNed, TargetAlive, g, dt);
             if (TargetAlive && hits > 0)
@@ -203,7 +225,7 @@ namespace FlightSim
             {
                 Missile m = _missiles[i];
                 bool sees = TargetAlive && _missileLife[i] == _life;
-                m.Step(before.PositionNed, after.PositionNed, targetVel, sees, _atm, g, dt);
+                m.Step(before.PositionNed, after.PositionNed, targetVel, targetTail, sees, _decoys, _atm, g, dt);
                 if (sees && m.Status == MissileStatus.Hit) Destroy();
             }
         }

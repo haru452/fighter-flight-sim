@@ -8,7 +8,8 @@ namespace FlightSim
 {
     /// <summary>
     /// Shows the weapons range of the manual scene: places the target aircraft, draws tracers (every round marked
-    /// as a tracer, as a short streak) and missiles (a small body with a smoke trail), and adds a HUD: a box on the
+    /// as a tracer, as a short streak), missiles (a small body with a smoke trail) and the target's flares (a glowing
+    /// head with a short smoke tail), and adds a HUD: a box on the
     /// target with its range and closing speed, LOCK, one line per missile and TARGET DESTROYED. Display only; the
     /// range itself (WeaponsRange) steps with the flight core.
     /// </summary>
@@ -22,9 +23,11 @@ namespace FlightSim
         private const float TracerWidth = 0.4f;
         private const float MissileLength = 3.0f;
         private const float MissileDiameter = 0.13f;
+        private const double FlareWidth = 2.0;
 
         private readonly List<LineRenderer> _tracers = new List<LineRenderer>();
         private readonly List<MissileVisual> _missiles = new List<MissileVisual>();
+        private readonly List<LineRenderer> _flares = new List<LineRenderer>();
         private Material _lineMaterial;
         private GUIStyle _style, _big;
         private Texture2D _white;
@@ -57,6 +60,7 @@ namespace FlightSim
             }
             DrawTracers(r);
             DrawMissiles(r);
+            DrawFlares(r);
         }
 
         private void DrawTracers(WeaponsRange r)
@@ -86,6 +90,43 @@ namespace FlightSim
             line.endWidth = TracerWidth * 0.5f;
             line.startColor = new Color(1f, 0.95f, 0.5f);
             line.endColor = new Color(1f, 0.5f, 0.1f, 0.6f);
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return line;
+        }
+
+        // Each flare: a glowing head with a fading smoke tail behind it (0.3 s of its travel, at least 3 m), its
+        // width following the flare's brightness. Pooled line renderers (a pooled trail would streak when reused).
+        private void DrawFlares(WeaponsRange r)
+        {
+            IrConfig ir = r.MissileSettings.Ir;
+            int used = 0;
+            foreach (FlightCore.Combat.Flare f in r.TargetFlares.Flares)
+            {
+                double glow = Infrared.FlareIntensity(ir, f.AgeS) / ir.FlarePeak;
+                if (used == _flares.Count) _flares.Add(NewFlare());
+                LineRenderer line = _flares[used++];
+                line.enabled = true;
+                Vec3 back = f.VelocityNed * 0.3;
+                if (back.Length < 3.0) back = back.Length > 1e-6 ? back * (3.0 / back.Length) : new Vec3(0, 0, -3);
+                line.SetPosition(0, CoordinateBridge.NedToUnity(f.PositionNed));
+                line.SetPosition(1, CoordinateBridge.NedToUnity(f.PositionNed - back));
+                float w = (float)(FlareWidth * (0.3 + 0.7 * glow));
+                line.startWidth = w;
+                line.endWidth = w * 2.5f;
+                line.startColor = new Color(1f, 0.95f, 0.8f, (float)(0.4 + 0.6 * glow));
+                line.endColor = new Color(0.85f, 0.85f, 0.85f, 0f);
+            }
+            for (int i = used; i < _flares.Count; i++) _flares[i].enabled = false;
+        }
+
+        private LineRenderer NewFlare()
+        {
+            var go = new GameObject("Flare");
+            go.transform.SetParent(transform, false);
+            var line = go.AddComponent<LineRenderer>();
+            line.sharedMaterial = _lineMaterial;
+            line.positionCount = 2;
+            line.useWorldSpace = true;
             line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return line;
         }
@@ -199,12 +240,14 @@ namespace FlightSim
                 case MissileStatus.Hit:
                     return "<color=red>HIT</color>  " + m.ClosestM.ToString("F1") + " m";
                 case MissileStatus.Missed:
-                    return "MISS " + m.ClosestM.ToString("F1") + " m";
+                    return "MISS " + m.ClosestM.ToString("F1") + " m" + (m.WasDecoyed ? " (decoyed)" : "");
                 case MissileStatus.Expired:
-                    return "gone" + (m.ClosestM < 1e6 ? "  (closest " + m.ClosestM.ToString("F0") + " m)" : "");
+                    return "gone" + (m.ClosestM < 1e6 ? "  (closest " + m.ClosestM.ToString("F0") + " m)" : "")
+                           + (m.WasDecoyed ? " (decoyed)" : "");
             }
             string speed = m.State.VelocityNed.Length.ToString("F0") + " m/s";
-            if (!m.Guided) return speed + "  <color=orange>LOST</color>";
+            if (!m.Guided) return speed + "  <color=orange>LOST</color>" + (m.WasDecoyed ? " (decoyed)" : "");
+            if (m.Decoyed) return speed + "  <color=yellow>DECOYED</color>";
             double d = (r.Target.Sim.State.PositionNed - m.State.PositionNed).Length;
             return speed + "  to target " + (d >= 1000.0 ? (d / 1000.0).ToString("F2") + " km" : d.ToString("F0") + " m");
         }

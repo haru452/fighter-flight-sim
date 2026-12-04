@@ -40,7 +40,7 @@ namespace FlightSim
         [SerializeField] private double gToleranceG = 9.0;
 
         [Header("Weapons range (gun, missiles and a target aircraft to shoot at)")]
-        [Tooltip("Space fires the gun, M a missile, T makes the target break; Backspace also resets the range")]
+        [Tooltip("Space fires the gun, M a missile, T makes the target break, G drops its flares; Backspace also resets the range")]
         [SerializeField] private bool weaponsRange = true;
         [SerializeField, Min(1)] private int weaponsSeed = 1;
 
@@ -63,7 +63,7 @@ namespace FlightSim
             get
             {
                 return "W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl throttle  [ ] pitch trim  F SAS  R record  C camera  "
-                       + (Range != null ? "Space gun  M missile  T target break  " : "") + "Backspace reset";
+                       + (Range != null ? "Space gun  M missile  T target break  G target flares  " : "") + "Backspace reset";
             }
         }
 
@@ -88,7 +88,7 @@ namespace FlightSim
                 OverlayText.Line(sb, "Pilot", _gTolerance.Stage.ToString(), true);
             if (Range != null)
                 OverlayText.Line(sb, "Weapons", "GUN " + Range.Gun.RoundsLeft + "  MSL " + Range.MissilesLeft
-                                 + "  Target: hits " + Range.HitsOnThisTarget + "/" + Range.HitsToKill + ", "
+                                 + "  FLR " + Range.TargetFlares.Left + "  Target: hits " + Range.HitsOnThisTarget + "/" + Range.HitsToKill + ", "
                                  + ManeuverName(Range));
         }
 
@@ -144,6 +144,7 @@ namespace FlightSim
                 Range.Trigger = pilot.FireGunHeld;
                 if (pilot.FireMissilePressed) Range.FireMissile();
                 if (pilot.TargetManeuverPressed) Range.ToggleManeuver();
+                Range.DropFlares = pilot.DropFlaresHeld;
             }
             _throttle += pilot.ThrottleRate * ThrottleRatePerSecond * dt;
             _throttle = _throttle < 0.0 ? 0.0 : (_throttle > 1.0 ? 1.0 : _throttle);
