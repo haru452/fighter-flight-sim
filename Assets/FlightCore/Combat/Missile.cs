@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using FlightCore.Atmosphere;
 using FlightCore.Math;
 
@@ -6,21 +7,36 @@ namespace FlightCore.Combat
     public enum MissileStatus { Flying, Hit, Missed, Expired }
 
     /// <summary>
-    /// One missile in flight: 3-DOF physics (MissileDynamics), seeker, proportional navigation and proximity fuze.
+    /// One missile in flight: 3-DOF physics (MissileDynamics), infrared seeker, proportional navigation and proximity
+    /// fuze.
     /// <para>
-    /// Seeker: guidance stops for good (Guided false, zero lateral command, flies straight) once the target leaves the
-    /// gimbal cone or the line of sight turns faster than the track rate, or the target is dropped or dead.
-    /// Fuze: after the arming time, the closest approach is found on the path seen from the target during each step
-    /// (both move), so a fast pass cannot slip between steps. When the missile has passed its closest point within the
-    /// fuze radius, a seeded draw against the kill probability decides Hit or Missed. Expired after MaxFlightS or
-    /// below MinSpeedMps.
+    /// Seeker: it looks along a track direction (at first, toward the target) and sees, within its field of view
+    /// (SeekerFovRad), the target (when alive; brightness by aspect, Infrared.AircraftIntensity) and any decoys
+    /// (flares). It steers by proportional navigation on the intensity-weighted centre of those (position and
+    /// velocity) and turns its track direction to that centre, so a flare drifting away from the target pulls the
+    /// aim point after it and, once the target is outside the field of view, takes the missile with it. Angle noise
+    /// (SeekerNoiseRad, smoothed with SeekerNoiseTauS) is added to the measured line-of-sight rate. Guidance stops
+    /// for good (Guided false, zero lateral command) when the field of view is empty, the aim point leaves the
+    /// gimbal cone, the line of sight turns faster than the track rate, or the target is dropped or dead.
+    /// Decoyed latches once the target makes up less than half of what the seeker sees.
+    /// </para>
+    /// <para>
+    /// Fuze: after the arming time, the closest approach to the target (never to a flare) is found on the path
+    /// seen from the target during each step; when the missile has passed its closest point within the fuze
+    /// radius, a seeded draw against the kill probability decides Hit or Missed. Expired after MaxFlightS or below
+    /// MinSpeedMps.
     /// </para>
     /// </summary>
     public sealed class Missile
     {
+        private static readonly IReadOnlyList<IrSource> NoDecoys = new IrSource[0];
+
         private readonly MissileConfig _c;
         private readonly SeededRandom _rng;
         private MissileState _s;
+        private Vec3 _track;      // unit vector the seeker looks along (valid once _hasTrack)
+        private bool _hasTrack;
+        private Vec3 _noise;      // smoothed angle noise, perpendicular to the line of sight (rad)
 
         public Missile(MissileConfig config, MissileState launch, bool guided, ulong seed)
         {
@@ -36,30 +52,32 @@ namespace FlightCore.Combat
         public bool Guided { get; private set; }
         /// <summary>Closest distance to the target so far (m).</summary>
         public double ClosestM { get; private set; }
+        /// <summary>True once the target was less than half of what the seeker saw (a flare took over).</summary>
+        public bool Decoyed { get; private set; }
+        /// <summary>The point the seeker steered at on its last guided step.</summary>
+        public Vec3 AimPointNed { get; private set; }
 
         public void DropTarget()
         {
             Guided = false;
         }
 
+        /// <summary>No decoys; the target's tail is taken to point against its velocity.</summary>
         public void Step(Vec3 targetBeforeNed, Vec3 targetAfterNed, Vec3 targetVelNed, bool targetAlive,
                          IAtmosphere atm, double gravity, double dt)
+        {
+            Step(targetBeforeNed, targetAfterNed, targetVelNed, -targetVelNed, targetAlive, NoDecoys, atm, gravity,
+                 dt);
+        }
+
+        public void Step(Vec3 targetBeforeNed, Vec3 targetAfterNed, Vec3 targetVelNed, Vec3 targetTailDirNed,
+                         bool targetAlive, IReadOnlyList<IrSource> decoys, IAtmosphere atm, double gravity, double dt)
         {
             if (Status != MissileStatus.Flying) return;
             if (!targetAlive) Guided = false;
 
             Vec3 cmd = new Vec3(0.0, 0.0, 0.0);
-            if (Guided)
-            {
-                Vec3 relPos = targetBeforeNed - _s.PositionNed;
-                Vec3 relVel = targetVelNed - _s.VelocityNed;
-                if (!Guidance.InSeekerCone(_s.VelocityNed, relPos, _c.SeekerGimbalRad)
-                    || Guidance.LineOfSightRate(relPos, relVel) > _c.SeekerRateRadPerS)
-                    Guided = false;
-                else
-                    cmd = Guidance.ProportionalNavigation(relPos, relVel, _c.NavConstant)
-                          - new Vec3(0.0, 0.0, gravity); // also hold up against gravity
-            }
+            if (Guided) cmd = Seek(targetBeforeNed, targetVelNed, targetTailDirNed, decoys ?? NoDecoys, gravity, dt);
 
             Vec3 before = _s.PositionNed;
             _s = MissileDynamics.Step(_s, cmd, _c, atm, gravity, dt);
@@ -79,6 +97,87 @@ namespace FlightCore.Combat
             }
             if (_s.TimeS >= _c.MaxFlightS - 1e-9 || _s.VelocityNed.Length < _c.MinSpeedMps)
                 Status = MissileStatus.Expired;
+        }
+
+        // Lateral acceleration command toward the intensity-weighted centre of the field of view; clears Guided when
+        // the seeker loses it.
+        private Vec3 Seek(Vec3 targetPos, Vec3 targetVel, Vec3 targetTail, IReadOnlyList<IrSource> decoys,
+                          double gravity, double dt)
+        {
+            Vec3 zero = new Vec3(0.0, 0.0, 0.0);
+            Vec3 pos = _s.PositionNed;
+            if (!_hasTrack)
+            {
+                Vec3 toTarget = targetPos - pos;
+                double d = toTarget.Length;
+                _track = d > 1e-9 ? toTarget / d : (_s.VelocityNed.Length > 1e-9
+                    ? _s.VelocityNed / _s.VelocityNed.Length : new Vec3(1.0, 0.0, 0.0));
+                _hasTrack = true;
+            }
+
+            double cosFov = System.Math.Cos(_c.SeekerFovRad);
+            double sumW = 0.0, targetW = 0.0;
+            Vec3 sumP = zero, sumV = zero;
+            if (InView(targetPos - pos, cosFov))
+            {
+                double w = Infrared.AircraftIntensity(_c.Ir, targetTail, pos - targetPos);
+                sumW += w;
+                targetW = w;
+                sumP = sumP + targetPos * w;
+                sumV = sumV + targetVel * w;
+            }
+            for (int i = 0; i < decoys.Count; i++)
+            {
+                IrSource s = decoys[i];
+                if (s.Intensity <= 0.0 || !InView(s.PositionNed - pos, cosFov)) continue;
+                sumW += s.Intensity;
+                if (s.IsTarget) targetW += s.Intensity;
+                sumP = sumP + s.PositionNed * s.Intensity;
+                sumV = sumV + s.VelocityNed * s.Intensity;
+            }
+            if (sumW <= 0.0)
+            {
+                Guided = false;
+                return zero;
+            }
+
+            Vec3 aim = sumP / sumW, aimVel = sumV / sumW;
+            AimPointNed = aim;
+            if (targetW < 0.5 * sumW) Decoyed = true;
+            Vec3 relPos = aim - pos, relVel = aimVel - _s.VelocityNed;
+            double r = relPos.Length;
+            if (r > 1e-9) _track = relPos / r;
+
+            if (!Guidance.InSeekerCone(_s.VelocityNed, relPos, _c.SeekerGimbalRad)
+                || Guidance.LineOfSightRate(relPos, relVel) > _c.SeekerRateRadPerS)
+            {
+                Guided = false;
+                return zero;
+            }
+            Vec3 cmd = Guidance.ProportionalNavigation(relPos, relVel, _c.NavConstant);
+            if (_c.SeekerNoiseRad > 0.0 && r > 1e-6) cmd = cmd + NoiseCommand(relPos / r, relPos, relVel, dt);
+            return cmd - new Vec3(0.0, 0.0, gravity); // also hold up against gravity
+        }
+
+        private bool InView(Vec3 rel, double cosFov)
+        {
+            double d = rel.Length;
+            return d > 1e-9 && Vec3.Dot(rel, _track) / d >= cosFov;
+        }
+
+        // The seeker's angle noise moves the measured line of sight; its rate, times N Vc, adds to the PN command.
+        private Vec3 NoiseCommand(Vec3 los, Vec3 relPos, Vec3 relVel, double dt)
+        {
+            Vec3 e1 = Vec3.Cross(los, System.Math.Abs(los.Z) < 0.9 ? new Vec3(0.0, 0.0, 1.0) : new Vec3(1.0, 0.0, 0.0));
+            e1 = e1 / e1.Length;
+            Vec3 e2 = Vec3.Cross(los, e1);
+            Vec3 draw = (e1 * _rng.NextGaussian() + e2 * _rng.NextGaussian()) * _c.SeekerNoiseRad;
+            Vec3 prev = _noise - los * Vec3.Dot(_noise, los);
+            double k = _c.SeekerNoiseTauS > 0.0 ? 1.0 - System.Math.Exp(-dt / _c.SeekerNoiseTauS) : 1.0;
+            _noise = prev + (draw - prev) * k;
+            Vec3 rate = (_noise - prev) / dt;
+            double vc = -Vec3.Dot(relPos, relVel) / relPos.Length;
+            return rate * (_c.NavConstant * vc);
         }
     }
 }

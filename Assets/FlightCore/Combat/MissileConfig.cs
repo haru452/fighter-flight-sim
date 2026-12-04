@@ -43,6 +43,17 @@ namespace FlightCore.Combat
         public double LockRangeM = 8000.0;
         public double NavConstant = 4.0;
 
+        /// <summary>
+        /// Infrared seeker (flare design): it tracks the intensity-weighted centre of what is inside its narrow field
+        /// of view (half angle), and its line-of-sight measurement carries angle noise (standard deviation per step,
+        /// on two axes) smoothed by a first-order lag. Fictional values; 0 noise gives the noiseless seeker.
+        /// </summary>
+        public double SeekerFovRad = 2.5 * System.Math.PI / 180.0;
+        public double SeekerNoiseRad = 0.002;
+        public double SeekerNoiseTauS = 0.1;
+        /// <summary>Target brightness by aspect and the flares (see IrConfig).</summary>
+        public IrConfig Ir = new IrConfig();
+
         public double FuzeRadiusM = 10.0;
         public double FuzeInnerM = 3.0;
         public double FuzeInnerPk = 0.9;

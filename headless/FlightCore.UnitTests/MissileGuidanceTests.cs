@@ -18,7 +18,7 @@ namespace FlightCore.UnitTests
                 LaunchMassKg = 60.0, BurnoutMassKg = 60.0, ThrustTimeS = new[] { 0.0, 1.0 }, ThrustN = new[] { 0.0, 0.0 },
                 DragMach = new[] { 0.0, 10.0 }, DragCd0 = new[] { 0.0, 0.0 }, InducedDragK = 0.0,
                 MaxLiftCoeff = 1e9, MaxG = 1e6, LagTauS = lag,
-                SeekerGimbalRad = System.Math.PI, SeekerRateRadPerS = 1e6, MinSpeedMps = 0.0
+                SeekerGimbalRad = System.Math.PI, SeekerRateRadPerS = 1e6, MinSpeedMps = 0.0, SeekerNoiseRad = 0.0
             };
         }
 
