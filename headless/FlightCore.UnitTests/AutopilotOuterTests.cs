@@ -123,6 +123,20 @@ namespace FlightCore.UnitTests
         }
 
         [Fact]
+        public void Hold_at_the_trim_state_commands_the_trim_controls()
+        {
+            // Level flight needs a body-axis load factor of cos(theta), not 1: at the trim attitude the first command
+            // must already be the trim, with nothing left for the integrators to take up.
+            var trim = H.Trim(0.30);
+            Autopilot ap = H.NewAutopilot(trim);
+            var sim = new Simulation(SimulationFactory.CreateF16Model(StevensLewisCheckCase.LoadData(),
+                                                                       new FlightCore.Atmosphere.Isa1976(), 0.30), trim.State);
+            ControlInputs u = ap.Update(Start, trim.State, sim.Outputs(trim.Controls), Simulation.Dt);
+            Assert.Equal(trim.Controls.ElevatorRad, u.ElevatorRad, 6);
+            Assert.Equal(trim.Controls.Throttle, u.Throttle, 6);
+        }
+
+        [Fact]
         public void Bank_compensation_is_capped()
         {
             var trim = H.Trim(0.30);

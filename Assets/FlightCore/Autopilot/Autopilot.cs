@@ -97,8 +97,9 @@ namespace FlightCore.Control
         }
 
         /// <summary>
-        /// Altitude -> climb rate (limited) -> load factor. The base is the load factor that holds altitude in a
-        /// banked turn, 1 / cos(bank), capped at 1 / cos(60 deg) = 2 so a steep or inverted attitude cannot blow it up.
+        /// Altitude -> climb rate (limited) -> load factor. The base is the body-axis load factor that holds altitude:
+        /// cos(pitch) / cos(bank) (cos(pitch) because gravity is not all along the body z axis when the nose is up),
+        /// with 1 / cos(bank) capped at 1 / cos(60 deg) = 2 so a steep or inverted attitude cannot blow it up.
         /// </summary>
         private double AltitudeLoop(double altitudeCmd, in AircraftState s, in FlightOutputs o, double dt,
                                     ref AutopilotStatus status)
@@ -109,7 +110,7 @@ namespace FlightCore.Control
             status.ClimbCommandMps = climbCmd;
             double climb = -s.Attitude.RotateBodyToEarth(s.VelocityBody).Z;
             double cosPhi = System.Math.Cos(o.Phi);
-            double baseNz = cosPhi > 0.5 ? 1.0 / cosPhi : 2.0;
+            double baseNz = System.Math.Cos(o.Theta) * (cosPhi > 0.5 ? 1.0 / cosPhi : 2.0);
             _climb.Kp = Gains.ClimbKp;
             _climb.Ki = Gains.ClimbKi;
             return baseNz + _climb.Update(climbCmd - climb, dt);
