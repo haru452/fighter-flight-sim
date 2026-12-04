@@ -1,4 +1,6 @@
 using System.Text;
+using FlightCore.Atmosphere;
+using FlightCore.Combat;
 using UnityEngine;
 
 namespace FlightSim
@@ -37,6 +39,11 @@ namespace FlightSim
                  + "blacks out and the pilot loses consciousness (stick neutral) until recovery.")]
         [SerializeField] private double gToleranceG = 9.0;
 
+        [Header("Weapons range (gun, missiles and a target aircraft to shoot at)")]
+        [Tooltip("Space fires the gun, M a missile, T makes the target break; Backspace also resets the range")]
+        [SerializeField] private bool weaponsRange = true;
+        [SerializeField, Min(1)] private int weaponsSeed = 1;
+
         private StickShaping _pitchAxis, _rollAxis, _yawAxis;
         private PitchTrim _pitchTrim;
         private double _throttle;
@@ -48,10 +55,16 @@ namespace FlightSim
 
         public PitchTrim PitchTrim { get { return _pitchTrim; } }
         public PilotInput Pilot { get { return pilot; } }
+        /// <summary>The weapons range, or null when it is off (or could not start).</summary>
+        public WeaponsRange Range { get; private set; }
 
         public override string KeyHelp
         {
-            get { return "W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl throttle  [ ] pitch trim  F SAS  R record  C camera  Backspace reset"; }
+            get
+            {
+                return "W/S pitch  A/D roll  Q/E yaw  Shift/Ctrl throttle  [ ] pitch trim  F SAS  R record  C camera  "
+                       + (Range != null ? "Space gun  M missile  T target break  " : "") + "Backspace reset";
+            }
         }
 
         public override string ElevatorNote
@@ -73,6 +86,10 @@ namespace FlightSim
             OverlayText.Line(sb, "Devices", DeviceNames());
             if (_gTolerance != null && _gTolerance.Stage != GStage.Normal)
                 OverlayText.Line(sb, "Pilot", _gTolerance.Stage.ToString(), true);
+            if (Range != null)
+                OverlayText.Line(sb, "Weapons", "GUN " + Range.Gun.RoundsLeft + "  MSL " + Range.MissilesLeft
+                                 + "  Target: hits " + Range.HitsOnThisTarget + "/" + Range.HitsToKill + ", "
+                                 + ManeuverName(Range));
         }
 
         protected override void OnSessionStarted()
@@ -84,6 +101,35 @@ namespace FlightSim
             Session.Sas.Enabled = sasOnAtStart;
             _throttle = Session.TrimControls.Throttle;
             _gTolerance = new GTolerance(gToleranceG);
+            if (weaponsRange) StartWeaponsRange();
+        }
+
+        private void StartWeaponsRange()
+        {
+            try
+            {
+                AircraftConfig c = Config;
+                var target = new FlightSession(FlightDataLoader.LoadF16(), new Isa1976(), c.Xcg,
+                                               WeaponsRange.TargetSpeedMps, c.StartAltitudeM, c.SasKAlpha, c.SasKq,
+                                               c.SasKp, c.SasKr);
+                Range = new WeaponsRange(Session, target, new GunConfig(), new MissileConfig(), (ulong)weaponsSeed);
+            }
+            catch (System.Exception e)
+            {
+                Range = null;
+                Debug.LogError("FlightSimRunner: weapons range off, the target could not start: " + e);
+            }
+        }
+
+        private static string ManeuverName(WeaponsRange r)
+        {
+            if (!r.TargetAlive) return "destroyed";
+            switch (r.Maneuver)
+            {
+                case TargetManeuver.BreakRight: return "break right";
+                case TargetManeuver.BreakLeft: return "break left";
+                default: return "straight";
+            }
         }
 
         protected override void ApplyControls(double dt)
@@ -93,6 +139,12 @@ namespace FlightSim
             if (pilot.RecordTogglePressed) ToggleRecording();
             if (pilot.CameraSwitchPressed) SetCockpitView(!CockpitView);
             if (pilot.SasTogglePressed) Session.Sas.Enabled = !Session.Sas.Enabled;
+            if (Range != null)
+            {
+                Range.Trigger = pilot.FireGunHeld;
+                if (pilot.FireMissilePressed) Range.FireMissile();
+                if (pilot.TargetManeuverPressed) Range.ToggleManeuver();
+            }
             _throttle += pilot.ThrottleRate * ThrottleRatePerSecond * dt;
             _throttle = _throttle < 0.0 ? 0.0 : (_throttle > 1.0 ? 1.0 : _throttle);
             _pitchTrim.Update(pilot.PitchTrim, dt);
@@ -114,6 +166,7 @@ namespace FlightSim
             _yawAxis.Reset();
             _pitchTrim.Reset();
             _gTolerance.Reset();
+            if (Range != null) Range.Reset();
         }
 
         private static string DeviceNames()

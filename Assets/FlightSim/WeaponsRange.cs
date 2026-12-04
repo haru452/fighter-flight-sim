@@ -65,6 +65,9 @@ namespace FlightSim
         public int MissilesLeft { get; private set; }
         /// <summary>Gun hits on the target since the last Reset.</summary>
         public int TargetHits { get; private set; }
+        /// <summary>Gun hits on the target now flying (it is destroyed at <see cref="HitsToKill"/>).</summary>
+        public int HitsOnThisTarget { get { return _hitsThisLife; } }
+        public int HitsToKill { get { return _gunConfig.HitsToKill; } }
         public bool TargetAlive { get; private set; }
         public TargetManeuver Maneuver { get; private set; }
         /// <summary>Gun trigger, held while true.</summary>

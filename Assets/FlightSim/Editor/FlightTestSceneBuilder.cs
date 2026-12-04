@@ -44,7 +44,18 @@ namespace FlightSim.EditorTools
                 var runner = sim.AddComponent<FlightSimRunner>();
                 Set(runner, "pilot", pilot);
                 return runner;
-            });
+            }, AddWeaponsRange);
+        }
+
+        /// <summary>Manual scene only: the target aircraft (same model) and the weapons range display.</summary>
+        private static void AddWeaponsRange(GameObject sim, FlightRunnerBase runner, Dictionary<string, Material> mats)
+        {
+            Transform target = BuildAircraft(mats, out _, out _);
+            target.name = "Target";
+            target.position = new Vector3(0f, 3000f, 1500f);
+            var view = sim.AddComponent<WeaponsRangeView>();
+            Set(view, "runner", runner);
+            Set(view, "target", target);
         }
 
         /// <summary>Builds Assets/Scenes/AutopilotTest.unity: the same aircraft, ground and cameras, flown by the autopilot.</summary>
@@ -62,7 +73,9 @@ namespace FlightSim.EditorTools
         }
 
         private static void BuildScene(string scenePath,
-                                       System.Func<GameObject, InputActionAsset, FlightRunnerBase> addRunner)
+                                       System.Func<GameObject, InputActionAsset, FlightRunnerBase> addRunner,
+                                       System.Action<GameObject, FlightRunnerBase, Dictionary<string, Material>>
+                                           addExtras = null)
         {
             // Load assets after NewScene: opening a new single scene unloads unused assets loaded before it.
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
@@ -113,6 +126,7 @@ namespace FlightSim.EditorTools
             Set(runner, "cockpitCamera", cockpit);
             var overlay = sim.AddComponent<DebugOverlay>();
             Set(overlay, "runner", runner);
+            if (addExtras != null) addExtras(sim, runner, mats);
 
             // Start pose so the scene looks right before Play (the runner overwrites it on Start).
             aircraft.position = new Vector3(0f, 3000f, 0f);
