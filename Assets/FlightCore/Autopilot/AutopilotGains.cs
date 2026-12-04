@@ -25,8 +25,19 @@ namespace FlightCore.Control
 
         // TAS -> throttle (PI), throttle units (0..1) per m/s. Without it a sustained pull bleeds speed and the
         // load factor sags (the 3 G step lost 0.3 G in 3 s with a fixed throttle).
-        public double SpeedKp = 0.05;
-        public double SpeedKi = 0.01;
+        // Grid-searched on a +20 kt step: Kp 0.1, Ki 0.005 overshoots 2.3 kt and settles (+-0.5 m/s) in 9.5 s;
+        // Ki 0.01 overshot 3.3 kt with Kp 0.1 and 8 kt with Kp 0.05 (the engine's power lag winds the integrator).
+        public double SpeedKp = 0.1;
+        public double SpeedKi = 0.005;
+
+        // Outer loops: first values that met the stage 2 targets (Task 3 tests) at xcg 0.30 and 0.35.
+        // Heading error -> bank command (rad per rad), limited to the bank limit.
+        public double HeadingKp = 2.0;
+        // Altitude error -> climb-rate command (m/s per m), limited to the climb limit.
+        public double AltitudeKp = 0.1;
+        // Climb-rate error -> load factor (PI, G per m/s).
+        public double ClimbKp = 0.05;
+        public double ClimbKi = 0.01;
 
         // Sideslip -> rudder (P).
         public double BetaKp = 1.0;

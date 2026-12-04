@@ -1,4 +1,5 @@
 using FlightCore.Dynamics;
+using FlightCore.Math;
 
 namespace FlightCore.Control
 {
@@ -15,6 +16,7 @@ namespace FlightCore.Control
         private ControlInputs _trim;
         private Pid _nz;
         private Pid _speed;
+        private Pid _climb;
 
         public Autopilot(AutopilotGains gains, AutopilotLimits limits, ControlInputs trim)
         {
@@ -34,6 +36,8 @@ namespace FlightCore.Control
             // The PI output is the nose-up elevator change from trim; elevator = trim - output stays in +-max.
             _nz = new Pid(Gains.NzKp, Gains.NzKi, 0.0,
                           trim.ElevatorRad - ControlInputs.MaxElevatorRad, trim.ElevatorRad + ControlInputs.MaxElevatorRad);
+            // Climb-rate loop output is the load factor change from the 1 G (bank-compensated) base.
+            _climb = new Pid(Gains.ClimbKp, Gains.ClimbKi, 0.0, -10.0, 10.0);
             // Throttle = trim + PI output, kept in 0..1.
             _speed = new Pid(Gains.SpeedKp, Gains.SpeedKi, 0.0, -trim.Throttle, 1.0 - trim.Throttle);
             Status = new AutopilotStatus();
@@ -44,6 +48,11 @@ namespace FlightCore.Control
             var status = new AutopilotStatus();
             double nzCmd = cmd.Nz;
             double bankCmd = cmd.BankRad;
+            if (cmd.Mode == AutopilotMode.Outer)
+            {
+                bankCmd = Gains.HeadingKp * HeadingError(cmd.HeadingRad, o.Psi);
+                nzCmd = AltitudeLoop(cmd.AltitudeM, s, o, dt, ref status);
+            }
 
             ControlInputs u = _trim;
             u.ElevatorRad = _trim.ElevatorRad - NzLoop(nzCmd, s, o, dt, ref status);
@@ -75,6 +84,35 @@ namespace FlightCore.Control
             _nz.Ki = Gains.NzKi;
             _nz.Kd = Gains.NzKq;
             return _nz.Update(cmd - o.LoadFactorG, -s.OmegaBody.Y, dt);
+        }
+
+        /// <summary>
+        /// Heading error target - current, wrapped to (-pi, pi]: the short way round; exactly 180 deg is +pi (turn right).
+        /// </summary>
+        public static double HeadingError(double targetRad, double currentRad)
+        {
+            double e = System.Math.IEEERemainder(targetRad - currentRad, 2.0 * System.Math.PI);
+            if (e <= -System.Math.PI + 1e-12) e = System.Math.PI;
+            return e;
+        }
+
+        /// <summary>
+        /// Altitude -> climb rate (limited) -> load factor. The base is the load factor that holds altitude in a
+        /// banked turn, 1 / cos(bank), capped at 1 / cos(60 deg) = 2 so a steep or inverted attitude cannot blow it up.
+        /// </summary>
+        private double AltitudeLoop(double altitudeCmd, in AircraftState s, in FlightOutputs o, double dt,
+                                    ref AutopilotStatus status)
+        {
+            double climbCmd = Gains.AltitudeKp * (altitudeCmd - o.AltitudeM);
+            if (climbCmd > Limits.MaxClimbMps) { climbCmd = Limits.MaxClimbMps; status.ClimbLimited = true; }
+            if (climbCmd < -Limits.MaxClimbMps) { climbCmd = -Limits.MaxClimbMps; status.ClimbLimited = true; }
+            status.ClimbCommandMps = climbCmd;
+            double climb = -s.Attitude.RotateBodyToEarth(s.VelocityBody).Z;
+            double cosPhi = System.Math.Cos(o.Phi);
+            double baseNz = cosPhi > 0.5 ? 1.0 / cosPhi : 2.0;
+            _climb.Kp = Gains.ClimbKp;
+            _climb.Ki = Gains.ClimbKi;
+            return baseNz + _climb.Update(climbCmd - climb, dt);
         }
 
         /// <summary>Speed loop with the CAS and Mach limits on the target. Returns the throttle change from trim.</summary>
