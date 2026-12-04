@@ -205,11 +205,11 @@ namespace FlightSim.Tests
         public void Holding_G_drops_target_flares()
         {
             (FlightSession player, WeaponsRange range) = NewRange();
-            Assert.That(range.TargetFlares.Left, Is.EqualTo(30));
+            Assert.That(range.TargetFlares.Left, Is.EqualTo(new IrConfig().Flares));
             range.DropFlares = true;
             for (int i = 0; i <= 100; i++) player.Advance(0.01); // 0 .. 1.0 s: the press's pairs at 0 and 0.3 s, then held at 0.8 s
             Assert.That(range.TargetFlares.Flares.Count, Is.EqualTo(6));
-            Assert.That(range.TargetFlares.Left, Is.EqualTo(24));
+            Assert.That(range.TargetFlares.Left, Is.EqualTo(new IrConfig().Flares - 6));
         }
 
         [Test]
@@ -221,7 +221,7 @@ namespace FlightSim.Tests
             player.Reset();
             range.Reset();
             Assert.That(range.TargetFlares.Flares.Count, Is.EqualTo(0));
-            Assert.That(range.TargetFlares.Left, Is.EqualTo(30));
+            Assert.That(range.TargetFlares.Left, Is.EqualTo(new IrConfig().Flares));
             Assert.That(range.DropFlares, Is.False);
         }
 

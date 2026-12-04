@@ -62,7 +62,7 @@ namespace FlightCore.UnitTests
             AircraftState t = Target();
             for (int i = 0; i <= 100; i++) d.Step(true, t, 9.80665, 0.01); // pairs at 0, 0.3 (press) and 0.8 s
             Assert.Equal(6, d.Flares.Count);
-            Assert.Equal(24, d.Left);
+            Assert.Equal(C.Flares - 6, d.Left);
         }
 
         [Fact]
@@ -77,7 +77,7 @@ namespace FlightCore.UnitTests
             Assert.Equal(4, d.Flares.Count);
             for (int i = 0; i < 100; i++) d.Step(false, Target(), 9.80665, 0.01);
             Assert.Equal(4, d.Flares.Count);
-            Assert.Equal(26, d.Left);
+            Assert.Equal(C.Flares - 4, d.Left);
         }
 
         [Fact]
@@ -103,7 +103,7 @@ namespace FlightCore.UnitTests
                 dropped += before - d.Left;
             }
             Assert.Equal(0, d.Left);
-            Assert.Equal(30, dropped);
+            Assert.Equal(C.Flares, dropped);
         }
 
         [Fact]
@@ -168,7 +168,7 @@ namespace FlightCore.UnitTests
             for (int i = 0; i < 60; i++) d.Step(true, Target(), 9.80665, 0.01);
             d.Reset();
             Assert.Empty(d.Flares);
-            Assert.Equal(30, d.Left);
+            Assert.Equal(C.Flares, d.Left);
             d.Step(true, Target(), 9.80665, 0.01);
             Assert.Equal(2, d.Flares.Count); // the next press drops at once
             Assert.Equal(1, d.Flares[0].Id);    // numbering starts again
