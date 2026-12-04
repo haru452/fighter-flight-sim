@@ -43,6 +43,16 @@ namespace FlightCore.UnitTests
         }
 
         [Fact]
+        public void First_draws_of_consecutive_seeds_are_uniform()
+        {
+            // Matches and missiles take seeds 1, 2, 3, ...: the first draw of each must still be uniform.
+            const int n = 2000;
+            int[] bins = new int[10];
+            for (ulong s = 1; s <= n; s++) bins[(int)(new SeededRandom(s).NextDouble() * 10.0)]++;
+            foreach (int b in bins) Assert.InRange(b, n / 10 - 60, n / 10 + 60);
+        }
+
+        [Fact]
         public void Gaussian_has_unit_spread()
         {
             var r = new SeededRandom(7);
