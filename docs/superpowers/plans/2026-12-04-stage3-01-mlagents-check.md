@@ -1,5 +1,7 @@
 # 段階 3-1: ML-Agents の確認 実装計画
 
+**飛ばした（2026-12-04）**: 本人が「確認はできている」と判断した。記録は `docs/notes/next-steps.md` の「ML-Agents の確認」。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** このデスクトップで ML-Agents の例題 3DBall が学習することを確かめ、版と速さを記録する。

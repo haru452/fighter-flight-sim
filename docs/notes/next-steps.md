@@ -80,7 +80,7 @@ F-16 のデータの付録（第 2 版では付録 A）と第 3 章で、次を�
 
 ### そのほか
 - **CI の確認**: https://github.com/haru452/fighter-flight-sim/actions で 2 つのジョブ（C# と Python）が緑かを見る（まだ誰も見ていない。`gh` が無いので Claude からは見られない）
-- **ML-Agents の確認**（Task 1 の Step 6）: 3DBall が学習するかを確かめる。conda の `mlagents` 環境（Python 3.10、手元の ml-agents 4.1.0）がすでにある
+- **ML-Agents の確認**: 本人が確認済み（2026-12-04 に本人から。版や速さの記録はリポジトリにない）。conda の `mlagents` 環境は Python 3.10.12・`mlagents` 1.2.0.dev0・PyTorch 2.8.0+cpu（GPU は使っていない。GPU 版にするかは段階 4 の前に決める）
 - 空になった `fighter-flight-sim/` フォルダを消す（中は会話ログだけ）
 - conda が証明書のエラーで使えない。Python は `validation/.venv`（Python 3.14、JSBSim 1.3.3）で代用している
 
