@@ -1,5 +1,11 @@
 # 次にやること（2026-12-04 の時点）
 
+## 武器の試し撃ち（段階 3 の準備）: 実装済み、Unity での確認待ち（ブランチ `feat/weapons-test`）
+- 計画: docs/superpowers/plans/2026-12-04-weapons-test.md、結果: docs/validation/weapons.md、手順: flight-test-manual.md の「武器の試し撃ち」
+- テストの数: headless 171 個、pytest 47 個（12/4 に全部通った）。Unity の EditMode は 60 個（足した WeaponsRange の 10 個は Unity の外の .NET で回して通った。Unity ではまだ回していない）
+- 本人がやること: FlightSim → Build FlightTest Scene、EditMode の Run All、再生して Space・M・T・Backspace。よければ develop にマージ
+- 次は段階 3（空戦の環境）の設計と計画
+
 ## 段階 2（オートパイロット）: 完了（2026-12-04 に develop へマージ）
 - 計画: docs/superpowers/plans/2026-12-04-stage2-autopilot.md、結果: docs/validation/autopilot.md、README の段階 2 の節
 - テストの数: headless 143 個、pytest 40 個、Unity の EditMode 50 個（すべて通った）
