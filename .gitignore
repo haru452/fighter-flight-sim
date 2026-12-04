@@ -47,3 +47,10 @@ venv/
 # OS
 .DS_Store
 Thumbs.db
+
+# Headless CLI output
+/out/
+
+# Third-party store assets (not redistributable; each developer imports them locally)
+/Assets/Raptor3D/
+/Assets/Raptor3D.meta

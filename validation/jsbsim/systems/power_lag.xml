@@ -1,0 +1,107 @@
+<?xml version="1.0"?>
+<!--
+  Stevens & Lewis F100 power level (TGEAR, PDOT, RTAU), same logic as F16Engine.cs.
+  Output: propulsion/f16/power (0..100). Thrust lookup: engine/f16_sl_engine.xml (tables) and the
+  external force "thrust" in aircraft/f16_sl/f16_sl.xml.
+
+  Input: fcs/throttle-pos-norm (0..1, clamped). JSBSim copies fcs/throttle-cmd-norm into it every frame,
+  so set the throttle through fcs/throttle-cmd-norm (this is also what JSBSim's trim moves).
+
+  Integration of pow' = rate (target - pow): one exact first-order-lag step per frame with target and
+  rate held over the step,  pow+ = pow + (target - pow) (1 - exp(-rate dt)).  The core integrates the same
+  ODE with RK4 (rate and target re-evaluated inside the step); the two differ only where RTAU varies
+  with the power error (25 < dp < 50) or the afterburner boundary is crossed within a frame.
+
+  While integration is suspended (simulation/dt = 0: run_ic and JSBSim's trim) the power level is held at
+  its steady value for the throttle, TGEAR(throttle), exactly what the core trim assumes.
+-->
+<system name="power_lag">
+  <channel name="F100 power level">
+
+    <fcs_function name="propulsion/f16/throttle">
+      <function>
+        <min><max><property>fcs/throttle-pos-norm</property><value>0</value></max><value>1</value></min>
+      </function>
+    </fcs_function>
+
+    <fcs_function name="propulsion/f16/power-cmd">
+      <description>TGEAR: 64.94 thr up to 0.77, 217.38 thr - 117.38 above (afterburner)</description>
+      <function>
+        <ifthen>
+          <le><property>propulsion/f16/throttle</property><value>0.77</value></le>
+          <product><value>64.94</value><property>propulsion/f16/throttle</property></product>
+          <difference>
+            <product><value>217.38</value><property>propulsion/f16/throttle</property></product>
+            <value>117.38</value>
+          </difference>
+        </ifthen>
+      </function>
+    </fcs_function>
+
+    <!-- PDOT target: cmd >= 50: pow >= 50 -> cmd, else 60;  cmd < 50: pow >= 50 -> 40, else cmd -->
+    <fcs_function name="propulsion/f16/power-target">
+      <function>
+        <ifthen>
+          <ge><property>propulsion/f16/power-cmd</property><value>50</value></ge>
+          <ifthen>
+            <ge><property>propulsion/f16/power</property><value>50</value></ge>
+            <property>propulsion/f16/power-cmd</property>
+            <value>60</value>
+          </ifthen>
+          <ifthen>
+            <ge><property>propulsion/f16/power</property><value>50</value></ge>
+            <value>40</value>
+            <property>propulsion/f16/power-cmd</property>
+          </ifthen>
+        </ifthen>
+      </function>
+    </fcs_function>
+
+    <!-- PDOT rate [1/s]: 5 when the current power is in afterburner (pow >= 50), else RTAU(target - pow):
+         dp <= 25 -> 1, dp >= 50 -> 0.1, else 1.9 - 0.036 dp -->
+    <fcs_function name="propulsion/f16/power-rate">
+      <function>
+        <ifthen>
+          <ge><property>propulsion/f16/power</property><value>50</value></ge>
+          <value>5</value>
+          <max>
+            <value>0.1</value>
+            <min>
+              <value>1</value>
+              <difference>
+                <value>1.9</value>
+                <product>
+                  <value>0.036</value>
+                  <difference><property>propulsion/f16/power-target</property><property>propulsion/f16/power</property></difference>
+                </product>
+              </difference>
+            </min>
+          </max>
+        </ifthen>
+      </function>
+    </fcs_function>
+
+    <fcs_function name="propulsion/f16/power-next">
+      <function>
+        <sum>
+          <property>propulsion/f16/power</property>
+          <product>
+            <difference><property>propulsion/f16/power-target</property><property>propulsion/f16/power</property></difference>
+            <difference>
+              <value>1</value>
+              <exp><product><value>-1</value><property>propulsion/f16/power-rate</property><property>simulation/dt</property></product></exp>
+            </difference>
+          </product>
+        </sum>
+      </function>
+    </fcs_function>
+
+    <switch name="propulsion/f16/power">
+      <default value="propulsion/f16/power-next"/>
+      <test value="propulsion/f16/power-cmd">
+        simulation/dt LE 0
+      </test>
+    </switch>
+
+  </channel>
+</system>

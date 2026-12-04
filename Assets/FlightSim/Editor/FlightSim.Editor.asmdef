@@ -1,0 +1,23 @@
+{
+    "name": "FlightSim.Editor",
+    "rootNamespace": "FlightSim.EditorTools",
+    "references": [
+        "FlightSim",
+        "FlightCore",
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Core.Editor",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,188 @@
+<?xml version="1.0"?>
+<!--
+  f16_sl: the Stevens & Lewis F-16 rebuilt in JSBSim from the SAME data as the C# core, as an independent
+  cross-check of the core's physics (validation Task 10/11). Not a realistic F-16 model.
+
+  Data sources (all shared with the core):
+    tables      f16_sl_aero.xml, ../../engine/f16_sl_engine.xml  (generated from the core CSVs by
+                validation/tools/make_jsbsim_tables.py - do not hand-edit those two files)
+    mass etc.   MassProperties.F16 (Assets/FlightCore/Aircraft/MassProperties.cs), book units here
+    engine lag  ../../systems/power_lag.xml (book TGEAR / PDOT / RTAU)
+
+  Structural frame (inches, x aft, z up) has its origin at the leading edge of the mean aerodynamic chord:
+    cg      x = 0.30 cbar = 40.752 in   (comparison cg; the airframe is open-loop unstable at 0.35)
+    AERORP  x = 0.35 cbar = 47.544 in   (reference cg of the book tables)
+  Same waterline and buttline, so JSBSim's transfer of the aero forces from AERORP to the cg is exactly the
+  book cg correction (see f16_sl_aero.xml). To change xcg, move only the CG <x> (= xcg * 135.84 in).
+
+  Earth: a custom <planet> makes JSBSim as close as it allows to the core's flat, non-rotating earth with
+  constant g = 9.80665 m/s^2 (see the comment on <planet>).
+-->
+<fdm_config name="f16_sl" version="2.0" release="ALPHA">
+
+  <fileheader>
+    <author>ml-aircraft project</author>
+    <filecreationdate>2026-12-02</filecreationdate>
+    <description>Stevens and Lewis F-16 (book tables) for cross-checking the C# 6-DOF core</description>
+    <reference refID="SL" author="B. L. Stevens, F. L. Lewis" title="Aircraft Control and Simulation" date="2nd ed."/>
+  </fileheader>
+
+  <!--
+    Planet: a sphere of radius 1e10 ft (about 480,000 earth radii) that does not rotate.
+      - rotation_rate 0: no Coriolis / centripetal terms (the core has none).
+      - GM = 32.174049 ft/s^2 x R^2: gravity is 9.80665 m/s^2 at sea level and falls off by only
+        2 h / R = 2e-6 at 3000 m (the core's g is constant).
+      - J2 = 0 and simulation/gravity-model 0 (set by validation/jsbsim_f16.py): plain GM / r^2.
+      - Remaining difference from a flat earth: over a distance d the local vertical turns by d / R
+        (4.9e-6 rad per 15 km flown), and the horizon drops by d^2 / (2 R) (0.12 ft at 15 km).
+    The atmosphere is JSBSim's US Standard Atmosphere 1976. JSBSim takes the IC altitude as geometric and converts
+    it to geopotential altitude with its own fixed earth radius (not the 1e10 ft above). The core's Isa1976 does
+    no conversion: it treats its input as geopotential. So at "3000 m" JSBSim's air is that of 2998.6 m
+    geopotential (rho 0.909261 kg/m^3) and the core's is that of 3000 m geopotential (rho 0.909122 kg/m^3),
+    1.5e-4 apart. This is a known, documented offset (validation/README.md); the IC is left as is.
+  -->
+  <planet name="flat-ish">
+    <semimajor_axis unit="FT"> 1.0e10 </semimajor_axis>
+    <semiminor_axis unit="FT"> 1.0e10 </semiminor_axis>
+    <rotation_rate unit="RAD/SEC"> 0.0 </rotation_rate>
+    <GM unit="FT3/SEC2"> 3.2174049e21 </GM>
+    <J2> 0.0 </J2>
+  </planet>
+
+  <metrics>
+    <wingarea unit="FT2"> 300.0 </wingarea>
+    <wingspan unit="FT"> 30.0 </wingspan>
+    <chord unit="FT"> 11.32 </chord>
+    <location name="AERORP" unit="IN">
+      <x> 47.544 </x>
+      <y> 0 </y>
+      <z> 0 </z>
+    </location>
+    <location name="EYEPOINT" unit="IN">
+      <x> 0 </x>
+      <y> 0 </y>
+      <z> 0 </z>
+    </location>
+    <location name="VRP" unit="IN">
+      <x> 40.752 </x>
+      <y> 0 </y>
+      <z> 0 </z>
+    </location>
+  </metrics>
+
+  <!-- Book: W = 20,500 lbf (m = 637.16 slug), Jx 9496, Jy 55814, Jz 63100, Jxz 982 slug ft^2.
+       emptywt = 637.16 slug x 32.174049 (JSBSim's slug -> lbm factor) so that the mass is 637.16 slug.
+       ixz = -982: the book / core inertia matrix is [[Jx, 0, -Jxz], [0, Jy, 0], [-Jxz, 0, Jz]] with
+       Jxz = +982, and entering +982 here gave the mirrored roll-yaw coupling (JSBSim flew with Jxz = -982).
+       With -982 JSBSim's pdot and rdot equal the book's (Jz L + Jxz N) / G and (Jxz L + Jx N) / G; this is
+       checked by test_roll_yaw_coupling_uses_book_jxz (validation/tests/test_jsbsim_model.py). -->
+  <mass_balance>
+    <ixx unit="SLUG*FT2"> 9496.0 </ixx>
+    <iyy unit="SLUG*FT2"> 55814.0 </iyy>
+    <izz unit="SLUG*FT2"> 63100.0 </izz>
+    <ixy unit="SLUG*FT2"> 0 </ixy>
+    <ixz unit="SLUG*FT2"> -982.0 </ixz>
+    <iyz unit="SLUG*FT2"> 0 </iyz>
+    <emptywt unit="LBS"> 20500.01706084 </emptywt>
+    <location name="CG" unit="IN">
+      <x> 40.752 </x>
+      <y> 0 </y>
+      <z> 0 </z>
+    </location>
+  </mass_balance>
+
+  <!-- No ground contact: the comparison is in the air only (the book model has no landing gear). -->
+  <ground_reactions>
+  </ground_reactions>
+
+  <!-- Zero-thrust engine: only provides the throttle channel that JSBSim's trim moves (see the engine file). -->
+  <propulsion>
+    <engine file="f16_sl_engine">
+      <thruster file="direct">
+        <location unit="IN">
+          <x> 40.752 </x>
+          <y> 0 </y>
+          <z> 0 </z>
+        </location>
+        <orient unit="DEG">
+          <pitch> 0 </pitch>
+          <roll> 0 </roll>
+          <yaw> 0 </yaw>
+        </orient>
+      </thruster>
+    </engine>
+  </propulsion>
+
+  <system file="power_lag"/>
+
+  <aerodynamics file="f16_sl_aero"/>
+
+  <!--
+    Thrust as an external force (chosen over a direct thruster): a direct thruster takes its thrust from a
+    JSBSim engine model, and none of them can output the book THRUST(power, altitude, Mach) driven by the book
+    power lag; an external force takes any function. It acts along body +x through the cg, so it makes no
+    moment (as in the book and F16Engine).
+    THRUST: power < 50: idle + (mil - idle) power / 50;  power >= 50: mil + (max - mil) (power - 50) / 50,
+    power clamped to 0..100 (F16Engine.ThrustLbf).
+
+    Engine gyroscopic moment (book heng = 160 slug ft^2/s along body x; the core's I w' = M - w x (I w + h)):
+    -w x h = (0, -heng r, heng q), applied as two body moments.
+  -->
+  <external_reactions>
+    <force name="thrust" frame="BODY" unit="LBS">
+      <function>
+        <description>book THRUST [lbf]</description>
+        <ifthen>
+          <lt><property>propulsion/f16/power</property><value>50</value></lt>
+          <sum>
+            <property>propulsion/engine[0]/f16-thrust-idle-lbf</property>
+            <product>
+              <difference><property>propulsion/engine[0]/f16-thrust-mil-lbf</property><property>propulsion/engine[0]/f16-thrust-idle-lbf</property></difference>
+              <max><property>propulsion/f16/power</property><value>0</value></max>
+              <value>0.02</value>
+            </product>
+          </sum>
+          <sum>
+            <property>propulsion/engine[0]/f16-thrust-mil-lbf</property>
+            <product>
+              <difference><property>propulsion/engine[0]/f16-thrust-max-lbf</property><property>propulsion/engine[0]/f16-thrust-mil-lbf</property></difference>
+              <difference><min><property>propulsion/f16/power</property><value>100</value></min><value>50</value></difference>
+              <value>0.02</value>
+            </product>
+          </sum>
+        </ifthen>
+      </function>
+      <location unit="IN">
+        <x> 40.752 </x>
+        <y> 0 </y>
+        <z> 0 </z>
+      </location>
+      <direction>
+        <x> 1 </x>
+        <y> 0 </y>
+        <z> 0 </z>
+      </direction>
+    </force>
+    <moment name="engine-gyro-pitch" frame="BODY" unit="LBSFT">
+      <function>
+        <product><value>-160.0</value><property>velocities/r-rad_sec</property></product>
+      </function>
+      <direction>
+        <x> 0 </x>
+        <y> 1 </y>
+        <z> 0 </z>
+      </direction>
+    </moment>
+    <moment name="engine-gyro-yaw" frame="BODY" unit="LBSFT">
+      <function>
+        <product><value>160.0</value><property>velocities/q-rad_sec</property></product>
+      </function>
+      <direction>
+        <x> 0 </x>
+        <y> 0 </y>
+        <z> 1 </z>
+      </direction>
+    </moment>
+  </external_reactions>
+
+</fdm_config>

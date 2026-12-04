@@ -1,0 +1,19 @@
+# Source: Stevens & Lewis, Aircraft Control and Simulation, F-16 model (Appendix tables).
+# Transcribed via AeroBenchVVPython (stanleybak), numbers only.
+# Rows alpha=15,20,25 are NOT AeroBench's (it carries modified values there): they are the values the
+# Archimedes F-16 port lists as the textbook data. The book check case (Task 6, uses rows 25/30) matches to
+# 4e-7 with them and misses P' by 1.6% with AeroBench's row 25. Rows 15/20 not independently verified yet.
+# rows=alpha[deg], columns=|beta|[deg] (book applies sign(beta) to result)
+label,0,5,10,15,20,25,30
+-10,0,-.001,-.003,-.001,.000,.007,.009
+-5,0,-.004,-.009,-.010,-.010,-.010,-.011
+0,0,-.008,-.017,-.020,-.022,-.023,-.023
+5,0,-.012,-.024,-.030,-.034,-.034,-.037
+10,0,-.016,-.030,-.039,-.047,-.049,-.050
+15,0,-.019,-.034,-.044,-.046,-.046,-.047
+20,0,-.020,-.040,-.050,-.059,-.068,-.074
+25,0,-.020,-.037,-.049,-.061,-.071,-.079
+30,0,-.015,-.016,-.023,-.033,-.060,-.091
+35,0,-.008,-.002,-.006,-.036,-.058,-.076
+40,0,-.013,-.010,-.014,-.035,-.062,-.077
+45,0,-.015,-.019,-.027,-.035,-.059,-.076

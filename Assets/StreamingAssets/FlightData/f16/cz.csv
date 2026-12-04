@@ -1,0 +1,5 @@
+# Source: Stevens & Lewis, Aircraft Control and Simulation, F-16 model (Appendix tables).
+# Transcribed via AeroBenchVVPython (stanleybak), numbers only.
+# 1D: row1=alpha[deg], row2=Cz (beta/elevator correction applied by caller)
+alpha,-10,-5,0,5,10,15,20,25,30,35,40,45
+Cz,.770,.241,-.100,-.415,-.731,-1.053,-1.355,-1.646,-1.917,-2.120,-2.248,-2.229
