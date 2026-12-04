@@ -15,8 +15,8 @@ namespace FlightCore.Combat
     /// <summary>
     /// A fixed engagement for checking evasion (flare design, tests and the flare timing report). No F-16: the
     /// target is a point at 3000 m flying north at 150 m/s, level, that can break into a steady 4 G level turn to the
-    /// right (horizontal acceleration sqrt(4^2 - 1) g, banked accordingly) and hold its flare button for
-    /// FlareHoldS (two pairs). The missile
+    /// right (horizontal acceleration sqrt(4^2 - 1) g, banked accordingly) and press its flare button once (two
+    /// pairs, 0.3 s apart). The missile
     /// (standard MissileConfig unless given) is launched at 250 m/s straight at the target from 4 km behind it
     /// (rear) or 4 km ahead of it (head-on); 4 km leaves time for flares dropped early to burn out first. The break and the flares start when the time to go (range over
     /// closing speed) first falls to the given value; a negative value means never.
@@ -28,7 +28,7 @@ namespace FlightCore.Combat
         private const double Dt = 0.01;
         private const double TargetSpeedMps = 150.0;
         private const double BreakG = 4.0;
-        public const double FlareHoldS = 0.6;
+        public const double FlareHoldS = 0.01; // one press: two pairs 0.3 s apart
         public const double LaunchRangeM = 4000.0;
         private static readonly IAtmosphere Atm = new Isa1976();
 
@@ -41,7 +41,7 @@ namespace FlightCore.Combat
             Vec3 mv = (tp - mp) / (tp - mp).Length * 250.0;
             var m = new Missile(c, new MissileState { PositionNed = mp, VelocityNed = mv, MassKg = c.LaunchMassKg },
                                 true, seed);
-            var flares = new FlareDispenser(c.Ir);
+            var flares = new FlareDispenser(c.Ir, seed);
             var decoys = new List<IrSource>();
             bool breaking = false;
             double flareStart = -1.0, t = 0.0;
@@ -76,11 +76,21 @@ namespace FlightCore.Combat
                     decoys.Add(new IrSource
                     {
                         PositionNed = f.PositionNed, VelocityNed = f.VelocityNed,
-                        Intensity = Infrared.FlareIntensity(c.Ir, f.AgeS)
+                        Intensity = Infrared.FlareIntensity(c.Ir, f), Id = f.Id
                     });
                 m.Step(before, tp, tv, -tv, true, decoys, Atm, G0, Dt);
             }
             return new EvasionResult { ClosestM = m.ClosestM, Decoyed = m.WasDecoyed, Status = m.Status };
+        }
+
+        /// <summary>Fraction of seeds 1..seeds in which the target survives (the missile does not end in Hit).</summary>
+        public static double SurvivalFraction(bool headOn, double breakTgoS, double flareTgoS, int seeds,
+                                              MissileConfig config = null)
+        {
+            int survived = 0;
+            for (int s = 1; s <= seeds; s++)
+                if (Run(headOn, breakTgoS, flareTgoS, (ulong)s, config).Status != MissileStatus.Hit) survived++;
+            return survived / (double)seeds;
         }
 
         /// <summary>Fraction of seeds 1..seeds whose closest approach is beyond MissM.</summary>

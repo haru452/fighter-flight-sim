@@ -37,9 +37,9 @@ namespace FlightCore.UnitTests
         public void Flare_intensity_rises_holds_and_burns_out()
         {
             Assert.Equal(0.0, Infrared.FlareIntensity(C, 0.0), 9);
-            Assert.Equal(1.0, Infrared.FlareIntensity(C, 0.05), 9);
-            Assert.Equal(2.0, Infrared.FlareIntensity(C, 1.0), 9);
-            Assert.Equal(1.0, Infrared.FlareIntensity(C, 3.5), 9);
+            Assert.Equal(0.75, Infrared.FlareIntensity(C, 0.05), 9); // peak 1.5 x the aircraft from behind
+            Assert.Equal(1.5, Infrared.FlareIntensity(C, 1.0), 9);
+            Assert.Equal(0.75, Infrared.FlareIntensity(C, 3.5), 9);
             Assert.Equal(0.0, Infrared.FlareIntensity(C, 4.0), 9);
             Assert.Equal(0.0, Infrared.FlareIntensity(C, 9.0), 9);
         }
@@ -60,9 +60,24 @@ namespace FlightCore.UnitTests
         {
             var d = new FlareDispenser(C);
             AircraftState t = Target();
-            for (int i = 0; i <= 100; i++) d.Step(true, t, 9.80665, 0.01); // t = 0 .. 1.0 s
+            for (int i = 0; i <= 100; i++) d.Step(true, t, 9.80665, 0.01); // pairs at 0, 0.3 (press) and 0.8 s
             Assert.Equal(6, d.Flares.Count);
             Assert.Equal(24, d.Left);
+        }
+
+        [Fact]
+        public void One_press_drops_two_pairs_0_3_s_apart()
+        {
+            var d = new FlareDispenser(C);
+            d.Step(true, Target(), 9.80665, 0.01); // a single-step press
+            Assert.Equal(2, d.Flares.Count);
+            for (int i = 0; i < 29; i++) d.Step(false, Target(), 9.80665, 0.01); // t = 0.29 s
+            Assert.Equal(2, d.Flares.Count);
+            d.Step(false, Target(), 9.80665, 0.01); // t = 0.30 s: the second pair comes without holding
+            Assert.Equal(4, d.Flares.Count);
+            for (int i = 0; i < 100; i++) d.Step(false, Target(), 9.80665, 0.01);
+            Assert.Equal(4, d.Flares.Count);
+            Assert.Equal(26, d.Left);
         }
 
         [Fact]
@@ -108,7 +123,7 @@ namespace FlightCore.UnitTests
             Flare a = d.Flares[0], b = d.Flares[1];
             Assert.NotEqual(a.IntensityScale, b.IntensityScale);
             Assert.NotEqual(a.BurnScale, b.BurnScale);
-            Assert.Equal(a.IntensityScale * 2.0, Infrared.FlareIntensity(C, new Flare { AgeS = 1.0 * a.BurnScale,
+            Assert.Equal(a.IntensityScale * 1.5, Infrared.FlareIntensity(C, new Flare { AgeS = 1.0 * a.BurnScale,
                 IntensityScale = a.IntensityScale, BurnScale = a.BurnScale }), 9);
             Assert.NotEqual(a.Id, b.Id);
         }
@@ -136,8 +151,8 @@ namespace FlightCore.UnitTests
         {
             var c = new IrConfig { Flares = 1000 };
             var d = new FlareDispenser(c, 11);
-            for (int i = 0; i < 250; i++) d.Step(i % 2 == 0, Target(), 9.80665, 0.01); // 2.5 s: none burnt out
-            Assert.Equal(250, d.Flares.Count);
+            for (int i = 0; i < 250; i++) d.Step(i % 40 == 0, Target(), 9.80665, 0.01); // 2.5 s: none burnt out
+            Assert.Equal(26, d.Flares.Count); // 7 presses x 4, the last one's second pair still to come
             foreach (Flare f in d.Flares)
             {
                 Assert.InRange(f.IntensityScale, 0.5, 1.5);

@@ -18,7 +18,8 @@ namespace FlightCore.Combat
     }
 
     /// <summary>
-    /// The target's flares (IrConfig): a press drops a pair at once, holding drops another pair every salvo interval.
+    /// The target's flares (IrConfig): a press drops a pair at once and the rest of its pairs (PairsPerPress) every
+    /// PressPairIntervalS, held or not; holding on drops another pair every SalvoIntervalS after that.
     /// Each step moves the flares already out (drag, gravity), removes burnt-out ones, then drops new ones at the
     /// aircraft with its velocity plus the ejection (down, and to opposite sides for the two of a pair), each with
     /// its own brightness, burn time and ejection drawn from the dispenser's seed (IrConfig variation).
@@ -31,6 +32,7 @@ namespace FlightCore.Combat
         private int _nextId;
         private bool _wasHeld;
         private double _sinceSalvoS;
+        private int _pendingPairs; // pairs of the current press still to come
 
         public FlareDispenser(IrConfig config, ulong seed = 1)
         {
@@ -57,21 +59,28 @@ namespace FlightCore.Combat
                 else _flares[i] = f;
             }
 
-            if (held)
+            if (held && !_wasHeld)
             {
-                if (!_wasHeld)
+                _sinceSalvoS = 0.0;
+                _pendingPairs = _c.PairsPerPress - 1;
+                Salvo(aircraft);
+            }
+            else
+            {
+                _sinceSalvoS += dt;
+                if (_pendingPairs > 0)
                 {
-                    _sinceSalvoS = 0.0;
-                    Salvo(aircraft);
-                }
-                else
-                {
-                    _sinceSalvoS += dt;
-                    if (_sinceSalvoS >= _c.SalvoIntervalS - 1e-9)
+                    if (_sinceSalvoS >= _c.PressPairIntervalS - 1e-9)
                     {
-                        _sinceSalvoS -= _c.SalvoIntervalS;
+                        _sinceSalvoS -= _c.PressPairIntervalS;
+                        _pendingPairs--;
                         Salvo(aircraft);
                     }
+                }
+                else if (held && _sinceSalvoS >= _c.SalvoIntervalS - 1e-9)
+                {
+                    _sinceSalvoS -= _c.SalvoIntervalS;
+                    Salvo(aircraft);
                 }
             }
             _wasHeld = held;
@@ -84,6 +93,7 @@ namespace FlightCore.Combat
             _nextId = 0;
             _wasHeld = false;
             _sinceSalvoS = 0.0;
+            _pendingPairs = 0;
         }
 
         private void Salvo(in AircraftState a)

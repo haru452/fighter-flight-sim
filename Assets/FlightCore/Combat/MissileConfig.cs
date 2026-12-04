@@ -56,9 +56,9 @@ namespace FlightCore.Combat
         /// counting, for good, a source that stays slower than that by more than SeekerRejectDeltaMps for
         /// SeekerRejectDelayS. A flare slows down after it is dropped; the aircraft does not. Fictional values.
         /// </summary>
-        public double SeekerSpeedTauS = 0.3;
-        public double SeekerRejectDeltaMps = 40.0;
-        public double SeekerRejectDelayS = 0.15;
+        public double SeekerSpeedTauS = 1.0;
+        public double SeekerRejectDeltaMps = 25.0;
+        public double SeekerRejectDelayS = 0.05;
         /// <summary>Target brightness by aspect and the flares (see IrConfig).</summary>
         public IrConfig Ir = new IrConfig();
 
