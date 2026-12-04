@@ -18,12 +18,18 @@ namespace FlightSim
 
         [SerializeField] private FlightSimRunner runner;
         [SerializeField] private int fontSize = 16;
+        [Tooltip("STALL shows above this alpha [deg]. 37 = peak lift of the F-16 tables.")]
+        [SerializeField] private float stallAlphaDeg = 37f;
+        [Tooltip("STALL goes away below this alpha [deg].")]
+        [SerializeField] private float stallRecoverAlphaDeg = 35f;
 
         private readonly StringBuilder _sb = new StringBuilder(1024);
         private GUIStyle _style;
         private GUIStyle _alert;
         private GUIStyle _hud;
         private GUIStyle _hudSmall;
+        private GUIStyle _stall;
+        private StallWarning _stallWarning;
 
         private void OnGUI()
         {
@@ -83,6 +89,7 @@ namespace FlightSim
 
             string flags = FlagText(f);
             DrawHud(o);
+            DrawStall(o);
             if (flags != null) GUI.Label(new Rect(490, 10, 700, 40), "DATA OUT OF RANGE: " + flags, _alert);
             if (f.ControlClamped)
                 GUI.Label(new Rect(490, 40, 700, 30), "<color=orange>control command clamped to actuator limit</color>", _style);
@@ -114,6 +121,26 @@ namespace FlightSim
             _hudSmall.alignment = TextAnchor.UpperLeft;
             GUI.Label(new Rect(right, cy - 25, 200, 50), Fmt(o.AltitudeM, "F0"), _hud);
             GUI.Label(new Rect(right, cy + 22, 200, 60), "m ALT\nG " + Fmt(o.LoadFactorG, "F1"), _hudSmall);
+        }
+
+        /// <summary>Big blinking red "STALL" in the middle of the screen while alpha is past the stall angle.</summary>
+        private void DrawStall(FlightOutputs o)
+        {
+            if (_stallWarning == null) _stallWarning = new StallWarning(stallAlphaDeg, stallRecoverAlphaDeg);
+            _stallWarning.Update(o.AlphaRad);
+            if (!_stallWarning.IsStalled) return;
+            if (_stall == null)
+            {
+                _stall = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 64, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter
+                };
+                _stall.normal.textColor = Color.red;
+            }
+            if (Mathf.Repeat(Time.unscaledTime, 0.6f) > 0.4f) return; // blink: 0.4 s on, 0.2 s off
+            float cx = Screen.width * 0.5f;
+            float cy = Screen.height * 0.5f;
+            GUI.Label(new Rect(cx - 200f, cy - 140f, 400f, 80f), "STALL", _stall);
         }
 
         private void Line(string label, string value, bool red = false)
