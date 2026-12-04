@@ -1,0 +1,161 @@
+using FlightCore.Combat;
+using FlightCore.Dynamics;
+using FlightCore.Math;
+using Xunit;
+
+namespace FlightCore.UnitTests
+{
+    public class GunTests
+    {
+        private const double G = 9.80665;
+        private const double Dt = 0.01;
+
+        // Level, nose north, 150 m/s at 3000 m.
+        private static AircraftState Shooter()
+        {
+            return new AircraftState
+            {
+                PositionNed = new Vec3(0, 0, -3000), Attitude = Quat.Identity, VelocityBody = new Vec3(150, 0, 0)
+            };
+        }
+
+        private static GunConfig NoSpread()
+        {
+            return new GunConfig { DispersionRad = 0.0 };
+        }
+
+        private static int Fire(Gun gun, double seconds, Vec3 target, bool alive = true, double dt = Dt,
+                                bool trigger = true)
+        {
+            int hits = 0;
+            int n = (int)System.Math.Round(seconds / dt);
+            for (int i = 0; i < n; i++) hits += gun.Step(trigger, Shooter(), target, target, alive, G, dt);
+            return hits;
+        }
+
+        [Fact]
+        public void Same_seed_gives_same_numbers()
+        {
+            var a = new SeededRandom(42);
+            var b = new SeededRandom(42);
+            for (int i = 0; i < 100; i++) Assert.Equal(a.NextDouble(), b.NextDouble());
+            Assert.NotEqual(new SeededRandom(1).NextDouble(), new SeededRandom(2).NextDouble());
+        }
+
+        [Fact]
+        public void Gaussian_has_unit_spread()
+        {
+            var r = new SeededRandom(7);
+            double sum = 0, sum2 = 0;
+            const int n = 100000;
+            for (int i = 0; i < n; i++)
+            {
+                double x = r.NextGaussian();
+                sum += x;
+                sum2 += x * x;
+            }
+            double mean = sum / n;
+            Assert.InRange(mean, -0.01, 0.01);
+            Assert.InRange(System.Math.Sqrt(sum2 / n - mean * mean), 0.99, 1.01);
+        }
+
+        [Fact]
+        public void Closest_distance_of_segment()
+        {
+            Assert.Equal(1.0, HitTest.ClosestDistance(new Vec3(-1, 1, 0), new Vec3(1, 1, 0)), 12);
+            Assert.Equal(2.0, HitTest.ClosestDistance(new Vec3(2, 0, 0), new Vec3(3, 0, 0)), 12);
+            Assert.Equal(5.0, HitTest.ClosestDistance(new Vec3(3, 4, 0), new Vec3(3, 4, 0)), 12);
+        }
+
+        [Fact]
+        public void Fires_100_rounds_per_second()
+        {
+            var gun = new Gun(new GunConfig(), 1);
+            Fire(gun, 1.0, new Vec3(0, 50000, -3000));
+            Assert.Equal(411, gun.RoundsLeft);
+            Assert.Equal(100, gun.Bullets.Count);
+        }
+
+        [Fact]
+        public void Gun_stops_at_zero_rounds()
+        {
+            var gun = new Gun(new GunConfig(), 1);
+            int total = 0;
+            for (int i = 0; i < 1000; i++)
+            {
+                int before = gun.RoundsLeft;
+                gun.Step(true, Shooter(), new Vec3(0, 50000, -3000), new Vec3(0, 50000, -3000), true, G, Dt);
+                total += before - gun.RoundsLeft;
+                Assert.True(gun.RoundsLeft >= 0);
+            }
+            Assert.Equal(0, gun.RoundsLeft);
+            Assert.Equal(511, total);
+        }
+
+        [Fact]
+        public void Bullet_flies_muzzle_speed_plus_aircraft_speed_and_falls()
+        {
+            var gun = new Gun(NoSpread(), 1);
+            gun.Step(true, Shooter(), new Vec3(0, 50000, -3000), new Vec3(0, 50000, -3000), true, G, Dt);
+            for (int i = 0; i < 99; i++)
+                gun.Step(false, Shooter(), new Vec3(0, 50000, -3000), new Vec3(0, 50000, -3000), true, G, Dt);
+            Bullet b = gun.Bullets[0];
+            Assert.Equal(1.0, b.AgeS, 9);
+            Assert.Equal((1050.0 + 150.0) * 1.0, b.PositionNed.X, 6);
+            Assert.Equal(-3000.0 + 0.5 * G * 1.0 * 1.0, b.PositionNed.Z, 6);
+        }
+
+        [Fact]
+        public void Hits_a_target_straight_ahead()
+        {
+            var gun = new Gun(NoSpread(), 1);
+            int hits = Fire(gun, 1.0, new Vec3(300, 0, -3000)) + Fire(gun, 1.0, new Vec3(300, 0, -3000), trigger: false);
+            Assert.Equal(100, hits);
+        }
+
+        [Fact]
+        public void Fast_bullet_does_not_tunnel()
+        {
+            var gun = new Gun(NoSpread(), 1);
+            int hits = Fire(gun, 1.0, new Vec3(300, 0, -3000), dt: 0.05)
+                       + Fire(gun, 1.0, new Vec3(300, 0, -3000), dt: 0.05, trigger: false);
+            Assert.Equal(100, hits);
+        }
+
+        [Fact]
+        public void Dead_target_is_not_hit()
+        {
+            var gun = new Gun(NoSpread(), 1);
+            Assert.Equal(0, Fire(gun, 2.0, new Vec3(300, 0, -3000), alive: false));
+        }
+
+        [Fact]
+        public void Bullets_expire_after_3_s()
+        {
+            var gun = new Gun(new GunConfig(), 1);
+            Fire(gun, 0.5, new Vec3(0, 50000, -3000));
+            Fire(gun, 3.0, new Vec3(0, 50000, -3000), trigger: false);
+            Assert.Empty(gun.Bullets);
+        }
+
+        [Fact]
+        public void Every_fifth_round_is_a_tracer()
+        {
+            var gun = new Gun(new GunConfig(), 1);
+            Fire(gun, 1.0, new Vec3(0, 50000, -3000));
+            int tracers = 0;
+            foreach (Bullet b in gun.Bullets) if (b.Tracer) tracers++;
+            Assert.Equal(20, tracers);
+        }
+
+        [Fact]
+        public void Reset_refills_and_clears()
+        {
+            var gun = new Gun(new GunConfig(), 1);
+            Fire(gun, 1.0, new Vec3(0, 50000, -3000));
+            gun.Reset();
+            Assert.Equal(511, gun.RoundsLeft);
+            Assert.Empty(gun.Bullets);
+        }
+    }
+}
