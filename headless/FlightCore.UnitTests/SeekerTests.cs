@@ -133,6 +133,45 @@ namespace FlightCore.UnitTests
         }
 
         [Fact]
+        public void Slow_source_is_rejected_after_the_delay()
+        {
+            var c = new MissileConfig { SeekerNoiseRad = 0.0 };
+            Missile m = NewMissile(c);
+            Vec3 tp = new Vec3(3000, 0, -3000), tv = new Vec3(150, 0, 0);
+            Vec3 fp = new Vec3(3000, 20, -3000), fv = new Vec3(50, 0, 0); // 100 m/s slower than the target
+            for (int i = 0; i < 25; i++)
+            {
+                Vec3 next = tp + tv * 0.01;
+                var flare = new IrSource { PositionNed = fp, VelocityNed = fv, Intensity = 2.0, Id = 7 };
+                m.Step(tp, next, tv, Tail, true, new[] { flare }, Atm, 0.0, 0.01);
+                tp = next;
+                fp = fp + fv * 0.01;
+                if (i == 0) Assert.InRange(m.AimPointNed.Y, 13.3, 13.4); // counted at first
+            }
+            Assert.Equal(0.0, m.AimPointNed.Y, 9); // 0.25 s later: rejected, only the target is left
+        }
+
+        [Fact]
+        public void Target_is_never_rejected_while_decoyed()
+        {
+            // A bright, slow source without an id (never rejected) drags the remembered speed down; the target,
+            // faster than that, must keep its share of the centroid.
+            var c = new MissileConfig { SeekerNoiseRad = 0.0 };
+            Missile m = NewMissile(c);
+            Vec3 tp = new Vec3(3000, 0, -3000), tv = new Vec3(150, 0, 0);
+            Vec3 fp = new Vec3(3000, 20, -3000), fv = new Vec3(50, 0, 0);
+            for (int i = 0; i < 50; i++)
+            {
+                Vec3 next = tp + tv * 0.01;
+                var slow = new IrSource { PositionNed = fp, VelocityNed = fv, Intensity = 2.0 };
+                m.Step(tp, next, tv, Tail, true, new[] { slow }, Atm, 0.0, 0.01);
+                tp = next;
+                fp = fp + fv * 0.01;
+                Assert.InRange(m.AimPointNed.Y, 13.3, 13.4);
+            }
+        }
+
+        [Fact]
         public void Noise_near_zero_range_is_finite()
         {
             var c = new MissileConfig { ArmTimeS = 100.0 };

@@ -9,6 +9,8 @@ namespace FlightCore.Combat
         public Vec3 VelocityNed;
         public double Intensity;
         public bool IsTarget;
+        /// <summary>Identity for the seeker's memory of rejected sources (flares: their number); 0 = none.</summary>
+        public int Id;
     }
 
     /// <summary>Brightness of the aircraft (by aspect) and of a flare (by age).</summary>
@@ -31,6 +33,14 @@ namespace FlightCore.Combat
             for (int i = 1; i < a.Length; i++)
                 if (deg <= a[i]) return v[i - 1] + (v[i] - v[i - 1]) * (deg - a[i - 1]) / (a[i] - a[i - 1]);
             return v[v.Length - 1];
+        }
+
+        /// <summary>Brightness of one flare: its own burn time (BurnScale) and brightness (IntensityScale).</summary>
+        public static double FlareIntensity(IrConfig c, in Flare f)
+        {
+            double burn = f.BurnScale > 0.0 ? f.BurnScale : 1.0;
+            double scale = f.IntensityScale > 0.0 ? f.IntensityScale : 1.0;
+            return FlareIntensity(c, f.AgeS / burn) * scale;
         }
 
         /// <summary>Flare brightness: 0 -> peak over the rise time, peak to the hold end, down to 0 at burn-out.</summary>

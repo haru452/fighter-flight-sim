@@ -23,6 +23,9 @@ namespace FlightCore.Combat
     /// leaves the gimbal cone or its line of sight turns faster than the track rate (an aim point pulled there by a
     /// flare instead sends the seeker searching), or the target is dropped or dead.
     /// Decoyed is true while the target makes up less than half of what the seeker sees; WasDecoyed latches it.
+    /// Flare rejection: the seeker remembers the tracked point's speed (smoothed) and drops for good any source that
+    /// stays slower than that by more than SeekerRejectDeltaMps for SeekerRejectDelayS, so a flare only has the
+    /// short time before it slows down to pull the seeker off.
     /// </para>
     /// <para>
     /// Fuze: after the arming time, the closest approach to the target (never to a flare) is found on the path
@@ -41,6 +44,10 @@ namespace FlightCore.Combat
         private Vec3 _track;      // unit vector the seeker looks along (valid once _hasTrack)
         private bool _hasTrack;
         private Vec3 _noise;      // smoothed angle noise, perpendicular to the line of sight (rad)
+        private double _speedEst; // remembered speed of the tracked point (m/s)
+        private readonly Dictionary<int, double> _slowS = new Dictionary<int, double>();
+        private readonly HashSet<int> _rejected = new HashSet<int>();
+        private const int TargetId = -1;
 
         public Missile(MissileConfig config, MissileState launch, bool guided, ulong seed)
         {
@@ -119,12 +126,14 @@ namespace FlightCore.Combat
                 _track = d > 1e-9 ? toTarget / d : (_s.VelocityNed.Length > 1e-9
                     ? _s.VelocityNed / _s.VelocityNed.Length : new Vec3(1.0, 0.0, 0.0));
                 _hasTrack = true;
+                _speedEst = targetVel.Length;
             }
 
             double cosFov = System.Math.Cos(_c.SeekerFovRad);
             double sumW = 0.0, targetW = 0.0;
             Vec3 sumP = zero, sumV = zero;
-            if (InView(targetPos - pos, cosFov))
+            bool targetSeen = InView(targetPos - pos, cosFov) && !Rejected(TargetId, targetVel, dt);
+            if (targetSeen)
             {
                 double w = Infrared.AircraftIntensity(_c.Ir, targetTail, pos - targetPos);
                 sumW += w;
@@ -136,13 +145,14 @@ namespace FlightCore.Combat
             {
                 IrSource s = decoys[i];
                 if (s.Intensity <= 0.0 || !InView(s.PositionNed - pos, cosFov)) continue;
+                if (s.Id != 0 && Rejected(s.Id, s.VelocityNed, dt)) continue;
                 sumW += s.Intensity;
                 if (s.IsTarget) targetW += s.Intensity;
                 sumP = sumP + s.PositionNed * s.Intensity;
                 sumV = sumV + s.VelocityNed * s.Intensity;
             }
             if (sumW <= 0.0 && Guidance.InSeekerCone(_s.VelocityNed, targetPos - pos, _c.SeekerGimbalRad)
-                && (targetPos - pos).Length > 1e-9)
+                && (targetPos - pos).Length > 1e-9 && !_rejected.Contains(TargetId))
             {
                 // Reacquisition: nothing in view, but the target is within the gimbal cone: look at it again.
                 _track = (targetPos - pos) / (targetPos - pos).Length;
@@ -160,6 +170,9 @@ namespace FlightCore.Combat
 
             Vec3 aim = sumP / sumW, aimVel = sumV / sumW;
             AimPointNed = aim;
+            if (_c.SeekerSpeedTauS > 0.0)
+                _speedEst += (aimVel.Length - _speedEst) * (1.0 - System.Math.Exp(-dt / _c.SeekerSpeedTauS));
+            else _speedEst = aimVel.Length;
             Decoyed = targetW < 0.5 * sumW;
             if (Decoyed) WasDecoyed = true;
             Vec3 relPos = aim - pos, relVel = aimVel - _s.VelocityNed;
@@ -193,6 +206,27 @@ namespace FlightCore.Combat
         {
             return Guidance.InSeekerCone(_s.VelocityNed, relPos, _c.SeekerGimbalRad)
                    && Guidance.LineOfSightRate(relPos, relVel) <= _c.SeekerRateRadPerS;
+        }
+
+        // Flare rejection: a source that stays slower than the remembered speed by more than the threshold for the
+        // delay is not counted again. The target is checked the same way (it does not slow down).
+        private bool Rejected(int id, Vec3 vel, double dt)
+        {
+            if (_rejected.Contains(id)) return true;
+            if (_speedEst - vel.Length > _c.SeekerRejectDeltaMps)
+            {
+                double t;
+                _slowS.TryGetValue(id, out t);
+                t += dt;
+                _slowS[id] = t;
+                if (t > _c.SeekerRejectDelayS + 1e-9)
+                {
+                    _rejected.Add(id);
+                    return true;
+                }
+            }
+            else _slowS[id] = 0.0;
+            return false;
         }
 
         private bool InView(Vec3 rel, double cosFov)

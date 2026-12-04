@@ -10,6 +10,9 @@ namespace FlightCore.Combat
     /// Thrown 15 m/s down and 10 m/s to the side (the two of a pair to opposite sides), then slowed by drag so it
     /// loses half its speed in about 1 s (exponential, time constant 1 / ln 2 s) and falls under gravity.</item>
     /// <item>30 flares; a press drops a pair, holding drops a pair every 0.5 s.</item>
+    /// <item>Flare-to-flare variation (pyrotechnic burn, ejection, airflow), drawn per flare from the dispenser's
+    /// seed: brightness sd 15 % (kept to 0.5-1.5 x), burn time sd 10 % (0.7-1.3 x), ejection speed sd 30 % (0-2 x)
+    /// and a little direction (sd 0.2 rad). That flares vary is real; how much is a game choice, not data.</item>
     /// </list>
     /// All fields can be changed per instance.
     /// </summary>
@@ -26,6 +29,11 @@ namespace FlightCore.Combat
         public double FlareDragTauS = 1.0 / System.Math.Log(2.0);
         public double FlareEjectDownMps = 15.0;
         public double FlareEjectSideMps = 10.0;
+
+        public double FlareIntensitySd = 0.15;
+        public double FlareBurnSd = 0.10;
+        public double FlareEjectSd = 0.30;
+        public double FlareEjectDirSdRad = 0.2;
 
         public int Flares = 30;
         public int FlaresPerSalvo = 2;

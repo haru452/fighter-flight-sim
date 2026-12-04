@@ -10,23 +10,32 @@ namespace FlightCore.Combat
         public Vec3 PositionNed;
         public Vec3 VelocityNed;
         public double AgeS;
+        /// <summary>Number from the dispenser, from 1 (the seeker remembers rejected flares by it).</summary>
+        public int Id;
+        /// <summary>This flare's brightness and burn time against the nominal ones.</summary>
+        public double IntensityScale;
+        public double BurnScale;
     }
 
     /// <summary>
     /// The target's flares (IrConfig): a press drops a pair at once, holding drops another pair every salvo interval.
     /// Each step moves the flares already out (drag, gravity), removes burnt-out ones, then drops new ones at the
-    /// aircraft with its velocity plus the ejection (down, and to opposite sides for the two of a pair).
+    /// aircraft with its velocity plus the ejection (down, and to opposite sides for the two of a pair), each with
+    /// its own brightness, burn time and ejection drawn from the dispenser's seed (IrConfig variation).
     /// </summary>
     public sealed class FlareDispenser
     {
         private readonly IrConfig _c;
         private readonly List<Flare> _flares = new List<Flare>();
+        private readonly SeededRandom _rng;
+        private int _nextId;
         private bool _wasHeld;
         private double _sinceSalvoS;
 
-        public FlareDispenser(IrConfig config)
+        public FlareDispenser(IrConfig config, ulong seed = 1)
         {
             _c = config;
+            _rng = new SeededRandom(seed);
             Left = config.Flares;
         }
 
@@ -44,7 +53,7 @@ namespace FlightCore.Combat
                 f.VelocityNed = v0 * slow + g * dt;
                 f.PositionNed = f.PositionNed + (v0 + f.VelocityNed) * (0.5 * dt);
                 f.AgeS += dt;
-                if (f.AgeS >= _c.FlareBurnOutS - 1e-9) _flares.RemoveAt(i);
+                if (f.AgeS >= _c.FlareBurnOutS * f.BurnScale - 1e-9) _flares.RemoveAt(i);
                 else _flares[i] = f;
             }
 
@@ -72,6 +81,7 @@ namespace FlightCore.Combat
         {
             _flares.Clear();
             Left = _c.Flares;
+            _nextId = 0;
             _wasHeld = false;
             _sinceSalvoS = 0.0;
         }
@@ -82,10 +92,26 @@ namespace FlightCore.Combat
             for (int k = 0; k < _c.FlaresPerSalvo && Left > 0; k++)
             {
                 double side = k % 2 == 0 ? _c.FlareEjectSideMps : -_c.FlareEjectSideMps;
-                Vec3 eject = a.Attitude.RotateBodyToEarth(new Vec3(0.0, side, _c.FlareEjectDownMps));
-                _flares.Add(new Flare { PositionNed = a.PositionNed, VelocityNed = vel + eject, AgeS = 0.0 });
+                double intensity = Clamp(1.0 + _c.FlareIntensitySd * _rng.NextGaussian(), 0.5, 1.5);
+                double burn = Clamp(1.0 + _c.FlareBurnSd * _rng.NextGaussian(), 0.7, 1.3);
+                double push = Clamp(1.0 + _c.FlareEjectSd * _rng.NextGaussian(), 0.0, 2.0);
+                Vec3 body = new Vec3(0.0, side, _c.FlareEjectDownMps) * push;
+                double len = body.Length;
+                body = body + new Vec3(_rng.NextGaussian(), _rng.NextGaussian(), _rng.NextGaussian())
+                              * (len * _c.FlareEjectDirSdRad);
+                Vec3 eject = a.Attitude.RotateBodyToEarth(body);
+                _flares.Add(new Flare
+                {
+                    PositionNed = a.PositionNed, VelocityNed = vel + eject, AgeS = 0.0, Id = ++_nextId,
+                    IntensityScale = intensity, BurnScale = burn
+                });
                 Left--;
             }
+        }
+
+        private static double Clamp(double x, double lo, double hi)
+        {
+            return x < lo ? lo : (x > hi ? hi : x);
         }
     }
 }

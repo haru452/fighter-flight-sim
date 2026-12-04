@@ -51,6 +51,14 @@ namespace FlightCore.Combat
         public double SeekerFovRad = 2.5 * System.Math.PI / 180.0;
         public double SeekerNoiseRad = 0.002;
         public double SeekerNoiseTauS = 0.1;
+        /// <summary>
+        /// Flare rejection: the seeker remembers the speed of what it tracks (smoothed, SeekerSpeedTauS) and stops
+        /// counting, for good, a source that stays slower than that by more than SeekerRejectDeltaMps for
+        /// SeekerRejectDelayS. A flare slows down after it is dropped; the aircraft does not. Fictional values.
+        /// </summary>
+        public double SeekerSpeedTauS = 0.3;
+        public double SeekerRejectDeltaMps = 40.0;
+        public double SeekerRejectDelayS = 0.15;
         /// <summary>Target brightness by aspect and the flares (see IrConfig).</summary>
         public IrConfig Ir = new IrConfig();
 
