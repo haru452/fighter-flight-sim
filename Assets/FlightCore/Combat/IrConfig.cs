@@ -1,0 +1,34 @@
+namespace FlightCore.Combat
+{
+    /// <summary>
+    /// Infrared numbers for the seeker and the target's flares (flare design, 2026-12-04). Fictional values chosen so
+    /// the behaviour comes out of the geometry; they do not copy any real aircraft, flare or seeker:
+    /// <list type="bullet">
+    /// <item>Aircraft brightness against the aspect seen from the missile (0 deg = from behind, the hot exhaust in
+    /// view): 1.0 behind, 0.4 abeam, 0.15 head-on, linear in between. Relative units.</item>
+    /// <item>Flare: rises to twice the aircraft's rear brightness in 0.1 s, holds to 3 s, falls to nothing at 4 s.
+    /// Thrown 15 m/s down and 10 m/s to the side (the two of a pair to opposite sides), then slowed by drag so it
+    /// loses half its speed in about 1 s (exponential, time constant 1 / ln 2 s) and falls under gravity.</item>
+    /// <item>30 flares; a press drops a pair, holding drops a pair every 0.5 s.</item>
+    /// </list>
+    /// All fields can be changed per instance.
+    /// </summary>
+    [System.Serializable]
+    public sealed class IrConfig
+    {
+        public double[] AspectDeg = { 0.0, 90.0, 180.0 };
+        public double[] AspectIntensity = { 1.0, 0.4, 0.15 };
+
+        public double FlarePeak = 2.0;
+        public double FlareRiseS = 0.1;
+        public double FlareHoldEndS = 3.0;
+        public double FlareBurnOutS = 4.0;
+        public double FlareDragTauS = 1.0 / System.Math.Log(2.0);
+        public double FlareEjectDownMps = 15.0;
+        public double FlareEjectSideMps = 10.0;
+
+        public int Flares = 30;
+        public int FlaresPerSalvo = 2;
+        public double SalvoIntervalS = 0.5;
+    }
+}
