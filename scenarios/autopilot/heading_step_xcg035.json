@@ -1,0 +1,23 @@
+{
+  "name": "heading_step_xcg035",
+  "atmosphere": "isa1976",
+  "xcg": 0.35,
+  "trim": {
+    "tasMps": 150.0,
+    "altitudeM": 3000.0
+  },
+  "durationS": 60.0,
+  "sas": true,
+  "autopilot": [
+    {
+      "t": 0,
+      "headingDeg": 0,
+      "altitudeM": 3000,
+      "tasMps": 150
+    },
+    {
+      "t": 5,
+      "headingDeg": 30
+    }
+  ]
+}

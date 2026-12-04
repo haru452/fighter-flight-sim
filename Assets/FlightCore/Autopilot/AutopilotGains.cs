@@ -8,9 +8,9 @@ namespace FlightCore.Control
     public sealed class AutopilotGains
     {
         // Load factor -> elevator (PI). The integrator is the automatic trim. Grid-searched on a 1 -> 3 G step
-        // (with the speed loop on): worst |nz - 3| from 2 to 5 s after the step 0.11 G at xcg 0.30 and 0.35;
-        // a 7 G command then peaks at alpha 23 deg. Kp 0.2 was slightly faster (0.10 G) but with less margin.
-        public double NzKp = 0.15;
+        // (with the speed loop on): Kp 0.2 / Ki 0.3 gave the smallest error 2 to 5 s after the step (0.10 G) and a
+        // 7 G command peaks at alpha 23 deg. Kp 0.15 settled the xcg 0.35 step in 2.01 s, just over the 2 s target.
+        public double NzKp = 0.2;
         public double NzKi = 0.3;
         /// <summary>Pitch-rate damping in the load-factor loop (rad elevator per rad/s).</summary>
         public double NzKq = 0.0;
@@ -30,11 +30,13 @@ namespace FlightCore.Control
         public double SpeedKp = 0.1;
         public double SpeedKi = 0.005;
 
-        // Outer loops: first values that met the stage 2 targets (Task 3 tests) at xcg 0.30 and 0.35.
+        // Outer loops behave like first-order lags: time constant 1 / AltitudeKp for altitude and V / (g HeadingKp)
+        // for heading (7.6 s at 150 m/s with 2.0). Raised from 0.1 and 2.0 to meet the settling targets
+        // (altitude 31 -> 23 s, heading 23 -> 15 s, docs/validation/autopilot.md) without overshoot.
         // Heading error -> bank command (rad per rad), limited to the bank limit.
-        public double HeadingKp = 2.0;
+        public double HeadingKp = 3.0;
         // Altitude error -> climb-rate command (m/s per m), limited to the climb limit.
-        public double AltitudeKp = 0.1;
+        public double AltitudeKp = 0.15;
         // Climb-rate error -> load factor (PI, G per m/s).
         public double ClimbKp = 0.05;
         public double ClimbKi = 0.01;
