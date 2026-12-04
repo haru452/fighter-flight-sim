@@ -38,6 +38,9 @@ namespace FlightSim
         /// <summary>Text after the elevator angle in the overlay (e.g. the pitch trim in the manual scene).</summary>
         public virtual string ElevatorNote { get { return ""; } }
 
+        /// <summary>How dark the overlay draws the screen, 0..1 (the manual scene's pilot G tolerance).</summary>
+        public virtual double ScreenDimming { get { return 0.0; } }
+
         /// <summary>Extra overlay lines for this scene (each ends with a newline).</summary>
         public virtual void AppendStatusLines(StringBuilder sb)
         {

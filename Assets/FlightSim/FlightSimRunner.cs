@@ -32,9 +32,19 @@ namespace FlightSim
         [Tooltip("Stability augmentation (alpha + rate feedback) on at the start; F toggles it in flight")]
         [SerializeField] private bool sasOnAtStart = false;
 
+        [Header("Pilot (human in the cockpit; not used for AI aircraft)")]
+        [Tooltip("G the pilot tolerates (about 9 with a G-suit and straining manoeuvre). Above it the screen greys out, "
+                 + "blacks out and the pilot loses consciousness (stick neutral) until recovery.")]
+        [SerializeField] private double gToleranceG = 9.0;
+
         private StickShaping _pitchAxis, _rollAxis, _yawAxis;
         private PitchTrim _pitchTrim;
         private double _throttle;
+        private GTolerance _gTolerance;
+
+        public GTolerance PilotG { get { return _gTolerance; } }
+
+        public override double ScreenDimming { get { return _gTolerance != null ? _gTolerance.Dimming : 0.0; } }
 
         public PitchTrim PitchTrim { get { return _pitchTrim; } }
         public PilotInput Pilot { get { return pilot; } }
@@ -61,6 +71,8 @@ namespace FlightSim
                                  + OverlayText.Fmt(pilot.Roll, "F3") + " / " + OverlayText.Fmt(pilot.Yaw, "F3") + " / "
                                  + OverlayText.Fmt(pilot.ThrottleRate, "F3"));
             OverlayText.Line(sb, "Devices", DeviceNames());
+            if (_gTolerance != null && _gTolerance.Stage != GStage.Normal)
+                OverlayText.Line(sb, "Pilot", _gTolerance.Stage.ToString(), true);
         }
 
         protected override void OnSessionStarted()
@@ -71,6 +83,7 @@ namespace FlightSim
             _pitchTrim = new PitchTrim(pitchTrimDegPerSecond * System.Math.PI / 180.0);
             Session.Sas.Enabled = sasOnAtStart;
             _throttle = Session.TrimControls.Throttle;
+            _gTolerance = new GTolerance(gToleranceG);
         }
 
         protected override void ApplyControls(double dt)
@@ -83,9 +96,13 @@ namespace FlightSim
             _throttle += pilot.ThrottleRate * ThrottleRatePerSecond * dt;
             _throttle = _throttle < 0.0 ? 0.0 : (_throttle > 1.0 ? 1.0 : _throttle);
             _pitchTrim.Update(pilot.PitchTrim, dt);
-            Session.Controls = ControlMapping.Map(_pitchTrim.Apply(Session.TrimControls), _pitchAxis.Update(pilot.Pitch, dt),
-                                                  _rollAxis.Update(pilot.Roll, dt), _yawAxis.Update(pilot.Yaw, dt),
-                                                  _throttle);
+            _gTolerance.Update(Outputs.LoadFactorG, dt);
+            // Unconscious pilot: the stick goes back to neutral (trim and throttle stay where they were).
+            bool awake = _gTolerance.Stage != GStage.GLoc;
+            Session.Controls = ControlMapping.Map(_pitchTrim.Apply(Session.TrimControls),
+                                                  _pitchAxis.Update(awake ? pilot.Pitch : 0f, dt),
+                                                  _rollAxis.Update(awake ? pilot.Roll : 0f, dt),
+                                                  _yawAxis.Update(awake ? pilot.Yaw : 0f, dt), _throttle);
         }
 
         public override void ResetFlight()
@@ -96,6 +113,7 @@ namespace FlightSim
             _rollAxis.Reset();
             _yawAxis.Reset();
             _pitchTrim.Reset();
+            _gTolerance.Reset();
         }
 
         private static string DeviceNames()

@@ -92,6 +92,28 @@ namespace FlightSim
             if (flags != null) GUI.Label(new Rect(490, 10, 700, 40), "DATA OUT OF RANGE: " + flags, _alert);
             if (f.ControlClamped)
                 GUI.Label(new Rect(490, 40, 700, 30), "<color=orange>control command clamped to actuator limit</color>", _style);
+            DrawDimming(runner.ScreenDimming);
+        }
+
+        /// <summary>
+        /// Pilot vision under G (manual scene): black frame growing in from the edges plus an overall darkening,
+        /// drawn over everything. 1 = black.
+        /// </summary>
+        private static void DrawDimming(double dimming)
+        {
+            if (dimming <= 0.0) return;
+            float d = (float)dimming;
+            Color old = GUI.color;
+            float w = Screen.width, h = Screen.height;
+            float edge = d * Mathf.Min(w, h) * 0.5f;
+            GUI.color = new Color(0f, 0f, 0f, 0.9f);
+            GUI.DrawTexture(new Rect(0, 0, w, edge), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(0, h - edge, w, edge), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(0, 0, edge, h), Texture2D.whiteTexture);
+            GUI.DrawTexture(new Rect(w - edge, 0, edge, h), Texture2D.whiteTexture);
+            GUI.color = new Color(0f, 0f, 0f, d * d);
+            GUI.DrawTexture(new Rect(0, 0, w, h), Texture2D.whiteTexture);
+            GUI.color = old;
         }
 
         /// <summary>
