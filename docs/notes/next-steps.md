@@ -1,4 +1,4 @@
-# 次にやること（2026-12-03 夜の時点）
+# 次にやること（2026-12-04 の時点）
 
 ブランチ: `feat/stage0-1-flight-core`（main からの作業ブランチ。2026-12-03 に ba68ca9 まで push 済み）
 計画: `docs/superpowers/plans/2026-12-02-stage0-1-flight-core.md`
@@ -19,7 +19,7 @@
 | 10 | JSBSim 用の機体ファイル | 完了（釣り合いの差は α 0.0008°） |
 | 11 | JSBSim との時系列の比較 | 完了（応答の RMS 誤差は最大 0.20%。合格ライン 1%。`docs/validation/jsbsim.md`） |
 | 12 | Unity 側（表示・入力・デバッグ表示・CSV 記録・カメラ） | 完了。12/3 に手で飛ばして調整（下の「12/3 に Unity で足したこと」） |
-| 13 | 手で飛ばして SAS が要るかを決める、段階 1 のまとめ | **待ち**（下の「Unity で手を動かす」を先にやる必要がある） |
+| 13 | 手で飛ばして SAS が要るかを決める、段階 1 のまとめ | 完了（12/4）。SAS を作り、`docs/validation/stage1-summary.md` と README を書いた。残りはブランチの仕上げ |
 
 ブランチ全体のレビューも終わり、指摘はすべて直した。
 
@@ -29,6 +29,14 @@
 - Unity の EditMode: 17 個
 
 CI（`.github/workflows/test.yml`）は headless のテストと JSBSim の比較のテストを回す。Unity のテストは CI では回らない。
+
+## 12/4 にやったこと
+- HUD の真ん中に STALL（迎え角 37° 超えで赤く点滅、35° 未満で消える）と LOW SPEED（CAS 140 kt 未満で黄色、150 kt 超えで消える）
+- 重心 0.35 で手で飛ばした感想は「0.30 のほうが断然飛ばしやすい」。そこで SAS（`SimpleSas`）を作った。
+  ピッチの角速度だけでは不安定さが直らなかったので、迎え角のずれも戻す（ゲイン α 0.3・q 0.3・p 0.1・r 0.3）。
+  `F` でオン / オフ、最初はオフ。オンにすると重心 0.35 でも飛ばしやすくなった（本人の感想）
+- 段階 1 のまとめ `docs/validation/stage1-summary.md` と `README.md` を書いた
+- テストの数: headless 106 個（全部通った）、Unity の EditMode 36 個（12/3〜12/4 に足した 19 個はまだ回していない）
 
 ## 12/3 に Unity で足したこと（手で飛ばした感想から）
 - 機体の見た目を Raptor3D の FA_N26 に差し替えた（`Assets/Raptor3D` は git に入れない。`.gitignore` 済み。無い PC では仮の形になる）
@@ -51,7 +59,7 @@ F-16 のデータの付録（第 2 版では付録 A）と第 3 章で、次を�
 
 ### Unity で手を動かす（Task 12 の確認と Task 13）
 - 手順は `docs/notes/flight-test-manual.md`
-- Test Runner の EditMode で Run All（27 個）
+- Test Runner の EditMode で Run All（36 個）
 - 空中から始めて、ピッチ・ロール・ヨーが正しい向きに動くか、スロットルで速度が変わるか、迎え角 45° 超えで印が赤くなるかを確かめる
 - Raptor3D FA_N26 のライセンスを確かめる（Asset Store の規約のはず。`docs/notes/assets.md`）
 - 重心 0.35 で手で飛ばしてみて、安定増加装置（SAS）が要るかを決める（重心 0.35 は本当に不安定と分かっている。ずれが約 5 秒で 2 倍になる）。
