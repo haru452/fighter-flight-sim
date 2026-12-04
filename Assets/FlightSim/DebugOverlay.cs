@@ -83,8 +83,8 @@ namespace FlightSim
             if (runner.LastSavedPath != null) _sb.Append("saved: ").Append(runner.LastSavedPath).Append('\n');
             _sb.Append("<size=").Append(fontSize - 3).Append('>').Append(runner.KeyHelp).Append("</size>");
 
-            GUI.Box(new Rect(6, 6, 470, 30 + 22 * 20), GUIContent.none);
-            GUI.Label(new Rect(14, 10, 460, 22 * 20 + 20), _sb.ToString(), _style);
+            GUI.Box(new Rect(6, 6, 470, 30 + 22 * 22), GUIContent.none);
+            GUI.Label(new Rect(14, 10, 460, 22 * 22 + 20), _sb.ToString(), _style);
 
             string flags = FlagText(f);
             DrawHud(o);

@@ -6,7 +6,7 @@ namespace FlightSim
     /// <summary>
     /// Reads the "Flight" map of FlightControls.inputactions. Axes are -1..1: Pitch + = nose up (pull),
     /// Roll + = right, Yaw + = nose right, Throttle + = more power (a rate, integrated by FlightSimRunner).
-    /// Buttons report true only on the frame they are pressed.
+    /// Buttons report true only on the frame they are pressed (the gun trigger: while held).
     /// </summary>
     public class PilotInput : MonoBehaviour
     {
@@ -14,6 +14,7 @@ namespace FlightSim
 
         private InputActionMap _map;
         private InputAction _pitch, _roll, _yaw, _throttle, _record, _camera, _reset, _pitchTrim, _sas;
+        private InputAction _fireGun, _fireMissile, _targetManeuver, _dropFlares;
 
         public float Pitch { get { return Read(_pitch); } }
         public float Roll { get { return Read(_roll); } }
@@ -26,6 +27,14 @@ namespace FlightSim
         public bool ResetPressed { get { return Pressed(_reset); } }
         /// <summary>Stability augmentation on/off (F key).</summary>
         public bool SasTogglePressed { get { return Pressed(_sas); } }
+        /// <summary>Gun trigger (Space), true while held.</summary>
+        public bool FireGunHeld { get { return _fireGun != null && _fireGun.IsPressed(); } }
+        /// <summary>Fire one missile (M).</summary>
+        public bool FireMissilePressed { get { return Pressed(_fireMissile); } }
+        /// <summary>Weapons range target: break turn / straight (T).</summary>
+        public bool TargetManeuverPressed { get { return Pressed(_targetManeuver); } }
+        /// <summary>Weapons range target flares (G): true while held; a press drops two pairs.</summary>
+        public bool DropFlaresHeld { get { return _dropFlares != null && _dropFlares.IsPressed(); } }
 
         private void OnEnable()
         {
@@ -44,6 +53,10 @@ namespace FlightSim
             _reset = _map.FindAction("ResetFlight", true);
             _pitchTrim = _map.FindAction("PitchTrim", false);
             _sas = _map.FindAction("ToggleSas", false);
+            _fireGun = _map.FindAction("FireGun", false);
+            _fireMissile = _map.FindAction("FireMissile", false);
+            _targetManeuver = _map.FindAction("TargetManeuver", false);
+            _dropFlares = _map.FindAction("DropFlares", false);
             _map.Enable();
         }
 

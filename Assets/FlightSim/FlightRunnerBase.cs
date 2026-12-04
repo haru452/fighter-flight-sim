@@ -31,6 +31,8 @@ namespace FlightSim
         public string LastSavedPath { get; private set; }
         public bool CockpitView { get; private set; }
         public string StartError { get; private set; }
+        /// <summary>The shared aircraft settings (valid once the session has started).</summary>
+        protected AircraftConfig Config { get { return config; } }
 
         /// <summary>Key help line shown at the bottom of the overlay.</summary>
         public abstract string KeyHelp { get; }

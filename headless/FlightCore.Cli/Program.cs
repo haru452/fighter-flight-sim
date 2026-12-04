@@ -9,6 +9,8 @@ namespace FlightCore.Cli
     /// <summary>
     /// Usage: FlightCore.Cli [--data &lt;dir&gt;] &lt;scenario.json&gt; &lt;out.csv&gt;
     ///        FlightCore.Cli [--data &lt;dir&gt;] --trim-only &lt;scenario.json&gt;
+    ///        FlightCore.Cli --weapons-report &lt;dir&gt;
+    /// --weapons-report writes the missile validation CSVs (see WeaponsReport) and needs no F-16 data.
     /// --trim-only prints the scenario's trim as one JSON line {alphaRad, elevatorRad, throttle, cost, converged}
     /// to stdout and exits 0 if the trim converged, 2 if not (the JSON is printed either way).
     /// The F-16 data folder (Assets/StreamingAssets/FlightData/f16) is searched by walking up from the scenario
@@ -16,12 +18,18 @@ namespace FlightCore.Cli
     /// </summary>
     public static class Program
     {
-        private const string Usage = "usage: FlightCore.Cli [--data <dir>] <scenario.json> <out.csv> | [--data <dir>] --trim-only <scenario.json>";
+        private const string Usage = "usage: FlightCore.Cli [--data <dir>] <scenario.json> <out.csv> | [--data <dir>] --trim-only <scenario.json> | --weapons-report <dir>";
 
         public static int Main(string[] args)
         {
             try
             {
+                if (args.Length > 0 && args[0] == "--weapons-report")
+                {
+                    if (args.Length != 2) return Fail("--weapons-report needs one directory. " + Usage);
+                    WeaponsReport.Write(args[1]);
+                    return 0;
+                }
                 string dataDir = null, scenarioPath = null, outPath = null;
                 bool trimOnly = false;
                 for (int i = 0; i < args.Length; i++)
