@@ -73,7 +73,7 @@ namespace FlightSim
                 LineRenderer line = _tracers[used++];
                 line.enabled = true;
                 line.SetPosition(0, CoordinateBridge.NedToUnity(b.PositionNed));
-                line.SetPosition(1, CoordinateBridge.NedToUnity(b.PositionNed - b.VelocityNed * TracerSeconds));
+                line.SetPosition(1, CoordinateBridge.NedToUnity(Gun.StreakTailNed(b, TracerSeconds)));
             }
             for (int i = used; i < _tracers.Count; i++) _tracers[i].enabled = false;
         }

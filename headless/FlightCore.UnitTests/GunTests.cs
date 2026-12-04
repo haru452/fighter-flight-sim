@@ -116,6 +116,21 @@ namespace FlightCore.UnitTests
         }
 
         [Fact]
+        public void Tracer_streak_never_reaches_behind_the_firing_point()
+        {
+            var gun = new Gun(NoSpread(), 1);
+            gun.Step(true, Shooter(), new Vec3(0, 50000, -3000), new Vec3(0, 50000, -3000), true, G, Dt);
+            Bullet young = gun.Bullets[0]; // one step old: 0.01 s, shorter than the 0.03 s streak
+            Vec3 tail = Gun.StreakTailNed(young, 0.03);
+            Assert.Equal(Shooter().PositionNed.X, tail.X, 6); // starts at the muzzle, not 25 m behind it
+            for (int i = 0; i < 9; i++)
+                gun.Step(false, Shooter(), new Vec3(0, 50000, -3000), new Vec3(0, 50000, -3000), true, G, Dt);
+            Bullet old = gun.Bullets[0]; // 0.1 s: the full 0.03 s streak
+            Vec3 streak = old.PositionNed - Gun.StreakTailNed(old, 0.03);
+            Assert.Equal(old.VelocityNed.Length * 0.03, streak.Length, 6);
+        }
+
+        [Fact]
         public void Hits_a_target_straight_ahead()
         {
             var gun = new Gun(NoSpread(), 1);
