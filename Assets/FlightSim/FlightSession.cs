@@ -22,6 +22,14 @@ namespace FlightSim
         private double _accumulated;
 
         public FlightSession(F16Data data, IAtmosphere atm, double xcg, double tasMps, double altitudeM)
+            : this(data, atm, xcg, tasMps, altitudeM,
+                   SimpleSas.DefaultKAlpha, SimpleSas.DefaultKq, SimpleSas.DefaultKp, SimpleSas.DefaultKr)
+        {
+        }
+
+        /// <summary>Same, with the SAS gains given (e.g. from an AircraftConfig asset).</summary>
+        public FlightSession(F16Data data, IAtmosphere atm, double xcg, double tasMps, double altitudeM,
+                             double sasKAlpha, double sasKq, double sasKp, double sasKr)
         {
             _data = data;
             _atm = atm;
@@ -31,7 +39,7 @@ namespace FlightSim
             if (!Trim.Converged)
                 throw new System.InvalidOperationException("trim did not converge at " + tasMps + " m/s, " + altitudeM
                                                            + " m, xcg " + xcg + " (cost " + Trim.Cost + ")");
-            Sas = new SimpleSas(SimpleSas.DefaultKAlpha, SimpleSas.DefaultKq, SimpleSas.DefaultKp, SimpleSas.DefaultKr)
+            Sas = new SimpleSas(sasKAlpha, sasKq, sasKp, sasKr)
             {
                 Enabled = false,
                 AlphaRefRad = System.Math.Atan2(Trim.State.VelocityBody.Z, Trim.State.VelocityBody.X)

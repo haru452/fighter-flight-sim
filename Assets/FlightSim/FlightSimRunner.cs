@@ -21,9 +21,8 @@ namespace FlightSim
         [SerializeField] private Transform aircraft;
         [SerializeField] private Camera chaseCamera;
         [SerializeField] private Camera cockpitCamera;
-        [SerializeField] private double xcg = 0.30;
-        [SerializeField] private double startTasMps = 150.0;
-        [SerializeField] private double startAltitudeM = 3000.0;
+        [Tooltip("Shared aircraft settings (cg, start condition, SAS gains); the same asset as the autopilot scene")]
+        [SerializeField] private AircraftConfig config;
 
         [Header("Stick feel (cockpit side only; see StickShaping)")]
         [Tooltip("Stick travel per second while a key/axis is pushed outward (2 = full in 0.5 s)")]
@@ -63,7 +62,12 @@ namespace FlightSim
         {
             try
             {
-                Session = new FlightSession(FlightDataLoader.LoadF16(), new Isa1976(), xcg, startTasMps, startAltitudeM);
+                if (config == null)
+                    throw new InvalidOperationException("no AircraftConfig assigned (FlightSim > Build FlightTest Scene "
+                                                        + "creates Assets/FlightSim/Config/F16.asset)");
+                Session = new FlightSession(FlightDataLoader.LoadF16(), new Isa1976(), config.Xcg, config.StartTasMps,
+                                            config.StartAltitudeM, config.SasKAlpha, config.SasKq, config.SasKp,
+                                            config.SasKr);
             }
             catch (Exception e)
             {

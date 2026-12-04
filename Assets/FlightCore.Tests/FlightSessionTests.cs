@@ -55,6 +55,29 @@ namespace FlightSim.Tests
         }
 
         [Test]
+        public void Sas_gains_from_constructor_are_used()
+        {
+            // Same pull and release as above with the SAS on; without the pitch-rate term (kq 0) the pitch rate left
+            // 1.5 s after the release differs from the default gains.
+            double QAfterRelease(FlightSession s)
+            {
+                s.Sas.Enabled = true;
+                ControlInputs pull = s.TrimControls;
+                pull.ElevatorRad -= 5.0 * System.Math.PI / 180.0;
+                s.Controls = pull;
+                for (int i = 0; i < 5; i++) s.Advance(0.1);
+                s.Controls = s.TrimControls;
+                for (int i = 0; i < 15; i++) s.Advance(0.1);
+                return s.Sim.State.OmegaBody.Y;
+            }
+            var noKq = new FlightSession(FlightDataLoader.LoadF16(), new Isa1976(), 0.30, 150.0, 3000.0,
+                                         SimpleSas.DefaultKAlpha, 0.0, SimpleSas.DefaultKp, SimpleSas.DefaultKr);
+            double withDefault = QAfterRelease(NewSession());
+            double withoutKq = QAfterRelease(noKq);
+            Assert.That(System.Math.Abs(withoutKq - withDefault), Is.GreaterThan(1e-3));
+        }
+
+        [Test]
         public void Advance_runs_at_most_ten_steps_per_frame_and_drops_the_backlog()
         {
             FlightSession s = NewSession();

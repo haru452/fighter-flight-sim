@@ -17,6 +17,7 @@ namespace FlightSim.EditorTools
     {
         public const string ScenePath = "Assets/Scenes/FlightTest.unity";
         private const string MaterialDir = "Assets/FlightSim/Materials";
+        public const string ConfigPath = "Assets/FlightSim/Config/F16.asset";
         private const string ActionsPath = "Assets/FlightSim/Input/FlightControls.inputactions";
         private const float FarClip = 40000f;
         private const string ModelPrefabPath = "Assets/Raptor3D/FA_N26/0_Prefabs/FA_N26_Color_0_Prefab.prefab";
@@ -79,6 +80,7 @@ namespace FlightSim.EditorTools
             var pilot = sim.AddComponent<PilotInput>();
             Set(pilot, "actions", actions);
             var runner = sim.AddComponent<FlightSimRunner>();
+            Set(runner, "config", LoadOrCreateConfig());
             Set(runner, "pilot", pilot);
             Set(runner, "aircraft", aircraft);
             Set(runner, "chaseCamera", chase);
@@ -226,6 +228,18 @@ namespace FlightSim.EditorTools
             mat.color = color;
             EditorUtility.SetDirty(mat);
             return mat;
+        }
+
+        /// <summary>The shared aircraft settings asset; created with the defaults (xcg 0.30, 150 m/s, 3000 m) if missing.</summary>
+        public static AircraftConfig LoadOrCreateConfig()
+        {
+            var config = AssetDatabase.LoadAssetAtPath<AircraftConfig>(ConfigPath);
+            if (config != null) return config;
+            if (!AssetDatabase.IsValidFolder("Assets/FlightSim/Config")) AssetDatabase.CreateFolder("Assets/FlightSim", "Config");
+            config = ScriptableObject.CreateInstance<AircraftConfig>();
+            AssetDatabase.CreateAsset(config, ConfigPath);
+            AssetDatabase.SaveAssets();
+            return config;
         }
 
         private static void Set(Object target, string field, Object value)
