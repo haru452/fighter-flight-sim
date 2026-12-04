@@ -17,9 +17,10 @@ namespace FlightCore.Cli
     /// <item>pn_example.csv: the proportional navigation example of the unit tests (Zarchan): textbook missile at
     /// 900 m/s against a 3 G turning target 6 km head-on, N 4, no lag. Columns t, accel_g, range; the last row is
     /// the closest approach.</item>
-    /// <item>flare_timing.csv: EvasionDrill (4 km launch, 150 m/s target breaking at 4 G 1.5 s before impact), the
-    /// fraction of 200 seeds that miss by more than 3 m against the time before impact the flares are dropped
-    /// (0.5 to 10 s), from behind and head-on, with the break-only fraction for reference.</item>
+    /// <item>flare_timing.csv: EvasionDrill (4 km launch, 150 m/s target breaking at 4 G 1.5 s before impact, one
+    /// flare press), the fraction of 200 seeds the target survives (the missile does not end in Hit) against the time
+    /// before impact the flares are dropped (0.25 to 2 s every 0.25 s, then to 8 s every 0.5 s), from behind and
+    /// head-on, with the break-only fraction for reference.</item>
     /// </list>
     /// </summary>
     public static class WeaponsReport
@@ -124,13 +125,13 @@ namespace FlightCore.Cli
         {
             const int seeds = 200;
             const double breakTgo = 1.5;
-            double breakOnly = EvasionDrill.MissFraction(false, breakTgo, -1.0, seeds);
-            var sb = new StringBuilder("flare_tgo_s,miss_rear,miss_head,miss_rear_break_only\n");
+            double breakOnly = EvasionDrill.SurvivalFraction(false, breakTgo, -1.0, seeds);
+            var sb = new StringBuilder("flare_tgo_s,survive_rear,survive_head,survive_rear_break_only\n");
             for (int k = 1; k <= 20; k++)
             {
-                double tgo = 0.5 * k;
-                Row(sb, tgo, EvasionDrill.MissFraction(false, breakTgo, tgo, seeds),
-                    EvasionDrill.MissFraction(true, breakTgo, tgo, seeds), breakOnly);
+                double tgo = k <= 8 ? 0.25 * k : 2.0 + 0.5 * (k - 8);
+                Row(sb, tgo, EvasionDrill.SurvivalFraction(false, breakTgo, tgo, seeds),
+                    EvasionDrill.SurvivalFraction(true, breakTgo, tgo, seeds), breakOnly);
             }
             return sb.ToString();
         }

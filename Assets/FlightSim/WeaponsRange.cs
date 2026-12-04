@@ -52,7 +52,7 @@ namespace FlightSim
             _missileConfig = missile;
             _seed = seed;
             Gun = new Gun(gun, seed);
-            TargetFlares = new FlareDispenser(missile.Ir);
+            TargetFlares = new FlareDispenser(missile.Ir, seed * 7919UL + 17UL);
             target.Autopilot = new Autopilot(new AutopilotGains(), new AutopilotLimits { MaxBankRad = BreakBankRad },
                                              target.TrimControls);
             target.Sas.Enabled = true;
@@ -79,7 +79,7 @@ namespace FlightSim
         public FlareDispenser TargetFlares { get; }
         /// <summary>The missile (and seeker / flare) settings in use.</summary>
         public MissileConfig MissileSettings { get { return _missileConfig; } }
-        /// <summary>Target flare button, held while true (G key): a pair at once, then a pair every 0.5 s.</summary>
+        /// <summary>Target flare button (G key): a press drops two pairs 0.3 s apart, holding then a pair every 0.5 s.</summary>
         public bool DropFlares { get; set; }
 
         /// <summary>The seeker would see the target: within the gimbal angle of the nose and the lock range.</summary>
@@ -209,7 +209,7 @@ namespace FlightSim
                 _decoys.Add(new IrSource
                 {
                     PositionNed = f.PositionNed, VelocityNed = f.VelocityNed,
-                    Intensity = Infrared.FlareIntensity(_missileConfig.Ir, f.AgeS)
+                    Intensity = Infrared.FlareIntensity(_missileConfig.Ir, f), Id = f.Id
                 });
 
             int hits = Gun.Step(Trigger, _player.Sim.State, before.PositionNed, after.PositionNed, TargetAlive, g, dt);

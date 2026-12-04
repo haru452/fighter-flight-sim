@@ -33,7 +33,7 @@ namespace FlightSim
         public bool FireMissilePressed { get { return Pressed(_fireMissile); } }
         /// <summary>Weapons range target: break turn / straight (T).</summary>
         public bool TargetManeuverPressed { get { return Pressed(_targetManeuver); } }
-        /// <summary>Weapons range target: flares while held (G).</summary>
+        /// <summary>Weapons range target flares (G): true while held; a press drops two pairs.</summary>
         public bool DropFlaresHeld { get { return _dropFlares != null && _dropFlares.IsPressed(); } }
 
         private void OnEnable()

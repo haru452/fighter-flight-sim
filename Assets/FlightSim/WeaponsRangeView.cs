@@ -102,7 +102,7 @@ namespace FlightSim
             int used = 0;
             foreach (FlightCore.Combat.Flare f in r.TargetFlares.Flares)
             {
-                double glow = Infrared.FlareIntensity(ir, f.AgeS) / ir.FlarePeak;
+                double glow = System.Math.Min(1.0, Infrared.FlareIntensity(ir, f) / ir.FlarePeak);
                 if (used == _flares.Count) _flares.Add(NewFlare());
                 LineRenderer line = _flares[used++];
                 line.enabled = true;

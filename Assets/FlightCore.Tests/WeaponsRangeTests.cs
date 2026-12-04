@@ -207,7 +207,7 @@ namespace FlightSim.Tests
             (FlightSession player, WeaponsRange range) = NewRange();
             Assert.That(range.TargetFlares.Left, Is.EqualTo(30));
             range.DropFlares = true;
-            for (int i = 0; i <= 100; i++) player.Advance(0.01); // 0 .. 1.0 s: pairs at 0, 0.5 and 1.0 s
+            for (int i = 0; i <= 100; i++) player.Advance(0.01); // 0 .. 1.0 s: the press's pairs at 0 and 0.3 s, then held at 0.8 s
             Assert.That(range.TargetFlares.Flares.Count, Is.EqualTo(6));
             Assert.That(range.TargetFlares.Left, Is.EqualTo(24));
         }
