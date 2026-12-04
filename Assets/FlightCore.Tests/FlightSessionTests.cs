@@ -77,6 +77,52 @@ namespace FlightSim.Tests
             Assert.That(System.Math.Abs(withoutKq - withDefault), Is.GreaterThan(1e-3));
         }
 
+        private static FlightSession NewAutopilotSession()
+        {
+            FlightSession s = NewSession();
+            s.Sas.Enabled = true;
+            s.Autopilot = new FlightCore.Control.Autopilot(new FlightCore.Control.AutopilotGains(),
+                                                           new FlightCore.Control.AutopilotLimits(), s.TrimControls);
+            s.Command = FlightCore.Control.AutopilotCommand.Hold(0.0, 3000.0, 150.0);
+            return s;
+        }
+
+        [Test]
+        public void Autopilot_session_holds_level_flight_for_60_s()
+        {
+            FlightSession s = NewAutopilotSession();
+            double maxDh = 0.0;
+            for (int i = 0; i < 600; i++)
+            {
+                s.Advance(0.1);
+                maxDh = System.Math.Max(maxDh, System.Math.Abs(s.Sim.Outputs().AltitudeM - 3000.0));
+            }
+            Assert.That(maxDh, Is.LessThan(5.0));
+        }
+
+        [Test]
+        public void Autopilot_session_climbs_to_a_new_altitude()
+        {
+            FlightSession s = NewAutopilotSession();
+            s.Command = FlightCore.Control.AutopilotCommand.Hold(0.0, 3300.0, 150.0);
+            for (int i = 0; i < 600; i++) s.Advance(0.1);
+            Assert.That(s.Sim.Outputs().AltitudeM, Is.EqualTo(3300.0).Within(15.0));
+        }
+
+        [Test]
+        public void Reset_also_resets_the_autopilot()
+        {
+            FlightSession s = NewAutopilotSession();
+            s.Command = FlightCore.Control.AutopilotCommand.Hold(0.0, 3300.0, 150.0);
+            for (int i = 0; i < 100; i++) s.Advance(0.1);
+            s.Reset();
+            s.Command = FlightCore.Control.AutopilotCommand.Hold(0.0, 3000.0, 150.0);
+            s.Advance(0.01);
+            // Back at the trim state with no integrator carried over: the first command is the trim.
+            Assert.That(s.Controls.ElevatorRad, Is.EqualTo(s.TrimControls.ElevatorRad).Within(1e-6));
+            Assert.That(s.Controls.Throttle, Is.EqualTo(s.TrimControls.Throttle).Within(1e-6));
+        }
+
         [Test]
         public void Advance_runs_at_most_ten_steps_per_frame_and_drops_the_backlog()
         {

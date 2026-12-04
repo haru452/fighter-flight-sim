@@ -25,8 +25,10 @@ namespace FlightCore.Control
             Reset(trim);
         }
 
-        public AutopilotGains Gains { get; }
-        public AutopilotLimits Limits { get; }
+        /// <summary>Read on every update, so a new or edited set takes effect on the next step (integrators are kept).</summary>
+        public AutopilotGains Gains { get; set; }
+        /// <summary>Read on every update, like <see cref="Gains"/>.</summary>
+        public AutopilotLimits Limits { get; set; }
         public AutopilotStatus Status { get; private set; }
 
         /// <summary>Starts again from the given trim controls: integrators to zero, nothing carried over.</summary>

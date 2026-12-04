@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 namespace FlightSim.EditorTools
 {
     /// <summary>
-    /// Builds Assets/Scenes/FlightTest.unity: the aircraft (Raptor3D FA_N26 model, or a primitive placeholder when the
+    /// Builds Assets/Scenes/FlightTest.unity (manual) and Assets/Scenes/AutopilotTest.unity (autopilot): the aircraft (Raptor3D FA_N26 model, or a primitive placeholder when the
     /// model is not in the project), chase and cockpit cameras, ground with distance markers, and the FlightSim object
     /// (runner, input, overlay). Run from the menu or in batch mode:
     /// Unity.exe -batchmode -nographics -quit -projectPath . -executeMethod FlightSim.EditorTools.FlightTestSceneBuilder.Build
@@ -32,8 +32,37 @@ namespace FlightSim.EditorTools
         /// </summary>
         private static readonly Vector3 ModelEyeNative = new Vector3(0f, 2.93f, 5.6f);
 
+        public const string AutopilotScenePath = "Assets/Scenes/AutopilotTest.unity";
+
         [MenuItem("FlightSim/Build FlightTest Scene")]
         public static void Build()
+        {
+            BuildScene(ScenePath, (sim, actions) =>
+            {
+                var pilot = sim.AddComponent<PilotInput>();
+                Set(pilot, "actions", actions);
+                var runner = sim.AddComponent<FlightSimRunner>();
+                Set(runner, "pilot", pilot);
+                return runner;
+            });
+        }
+
+        /// <summary>Builds Assets/Scenes/AutopilotTest.unity: the same aircraft, ground and cameras, flown by the autopilot.</summary>
+        [MenuItem("FlightSim/Build AutopilotTest Scene")]
+        public static void BuildAutopilot()
+        {
+            BuildScene(AutopilotScenePath, (sim, actions) =>
+            {
+                var input = sim.AddComponent<AutopilotInput>();
+                Set(input, "actions", actions);
+                var runner = sim.AddComponent<AutopilotRunner>();
+                Set(runner, "input", input);
+                return runner;
+            });
+        }
+
+        private static void BuildScene(string scenePath,
+                                       System.Func<GameObject, InputActionAsset, FlightRunnerBase> addRunner)
         {
             // Load assets after NewScene: opening a new single scene unloads unused assets loaded before it.
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
@@ -77,11 +106,8 @@ namespace FlightSim.EditorTools
             SetVector(cockpitCam, "eyeOffset", eye);
 
             var sim = new GameObject("FlightSim");
-            var pilot = sim.AddComponent<PilotInput>();
-            Set(pilot, "actions", actions);
-            var runner = sim.AddComponent<FlightSimRunner>();
+            FlightRunnerBase runner = addRunner(sim, actions);
             Set(runner, "config", LoadOrCreateConfig());
-            Set(runner, "pilot", pilot);
             Set(runner, "aircraft", aircraft);
             Set(runner, "chaseCamera", chase);
             Set(runner, "cockpitCamera", cockpit);
@@ -91,10 +117,10 @@ namespace FlightSim.EditorTools
             // Start pose so the scene looks right before Play (the runner overwrites it on Start).
             aircraft.position = new Vector3(0f, 3000f, 0f);
 
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            AddToBuildSettings();
+            EditorSceneManager.SaveScene(scene, scenePath);
+            AddToBuildSettings(scenePath);
             AssetDatabase.SaveAssets();
-            Debug.Log("FlightTestSceneBuilder: wrote " + ScenePath);
+            Debug.Log("FlightTestSceneBuilder: wrote " + scenePath);
         }
 
         private static Transform BuildAircraft(Dictionary<string, Material> m, out float length, out Vector3 eye)
@@ -262,11 +288,13 @@ namespace FlightSim.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void AddToBuildSettings()
+        private static void AddToBuildSettings(string scenePath)
         {
             var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-            scenes.RemoveAll(s => s.path == ScenePath);
-            scenes.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
+            scenes.RemoveAll(s => s.path == scenePath);
+            // The manual scene stays first (the one a build starts with); the autopilot scene goes after it.
+            if (scenePath == ScenePath) scenes.Insert(0, new EditorBuildSettingsScene(scenePath, true));
+            else scenes.Add(new EditorBuildSettingsScene(scenePath, true));
             EditorBuildSettings.scenes = scenes.ToArray();
         }
     }

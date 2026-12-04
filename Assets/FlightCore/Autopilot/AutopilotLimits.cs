@@ -7,6 +7,7 @@ namespace FlightCore.Control
     /// the 37 deg stall angle and the 45 deg table edge), bank 60 deg, climb rate +-50 m/s, speed CAS 150 kt or more
     /// and Mach 0.6 or less (the table range used in validation).
     /// </summary>
+    [System.Serializable]
     public sealed class AutopilotLimits
     {
         public double MaxNz = 7.0;

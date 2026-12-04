@@ -5,6 +5,7 @@ namespace FlightCore.Control
     /// update). Units: surfaces in rad, angles in rad, rates in rad/s, load factor in G, speeds in m/s.
     /// Tuned with the headless model at 150 m/s, 3000 m, xcg 0.30 and 0.35, SAS on (stage 2 plan Tasks 2-3).
     /// </summary>
+    [System.Serializable]
     public sealed class AutopilotGains
     {
         // Load factor -> elevator (PI). The integrator is the automatic trim. Grid-searched on a 1 -> 3 G step
