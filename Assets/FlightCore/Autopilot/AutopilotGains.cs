@@ -38,6 +38,10 @@ namespace FlightCore.Control
         public double HeadingKp = 3.0;
         // Altitude error -> climb-rate command (m/s per m), limited to the climb limit.
         public double AltitudeKp = 0.15;
+        /// <summary>Low-speed protection: allowed climb rate per m/s of CAS above the floor (descent below it).</summary>
+        public double LowSpeedClimbPerMps = 3.0;
+        /// <summary>The low-speed protection floor sits this far under the minimum speed target (10 kt: 140 kt CAS).</summary>
+        public double LowSpeedMarginMps = 10.0 * 0.514444;
         // Climb-rate error -> load factor (PI, G per m/s).
         public double ClimbKp = 0.05;
         public double ClimbKi = 0.01;

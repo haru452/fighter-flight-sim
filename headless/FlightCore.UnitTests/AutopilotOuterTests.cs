@@ -99,6 +99,29 @@ namespace FlightCore.UnitTests
             AssertLimits(r);
         }
 
+        [Theory]
+        [InlineData(0.30)]
+        [InlineData(0.35)]
+        public void Climb_at_the_lowest_allowed_speed_does_not_depart(double xcg)
+        {
+            // Slowest target (clamped to CAS 150 kt), then +1500 m: the climb must not bleed the speed away into a stall.
+            double maxAlpha = 0.0, minAlt = double.MaxValue, minCas = double.MaxValue, endAlt = 0.0;
+            H.Fly(xcg, t => t < 1.0 ? Start
+                            : AutopilotCommand.Hold(0.0, t < 30.0 ? H.AltitudeM : H.AltitudeM + 1500.0, 80.0), 200.0,
+                  (sim, ap) =>
+                  {
+                      FlightOutputs o = sim.Outputs();
+                      maxAlpha = System.Math.Max(maxAlpha, o.AlphaRad);
+                      minAlt = System.Math.Min(minAlt, o.AltitudeM);
+                      minCas = System.Math.Min(minCas, o.Cas);
+                      endAlt = o.AltitudeM;
+                  });
+            Assert.True(maxAlpha <= 26.0 * Deg, "max alpha " + maxAlpha * H.RadToDeg + " deg");
+            Assert.True(minAlt >= 2900.0, "min altitude " + minAlt + " m");
+            Assert.True(minCas >= 140.0 * Kt, "min CAS " + minCas / Kt + " kt");
+            Assert.True(System.Math.Abs(endAlt - 4500.0) < 50.0, "altitude after 200 s " + endAlt + " m");
+        }
+
         [Fact]
         public void Heading_error_wraps_the_short_way()
         {
@@ -119,7 +142,7 @@ namespace FlightCore.UnitTests
             Assert.Equal(0.6, ap.Status.TasCommandMps * o.Mach / o.Tas, 9);
             ap.Update(AutopilotCommand.Hold(0.0, H.AltitudeM, 50.0), trim.State, o, Simulation.Dt);
             Assert.True(ap.Status.SpeedLimited);
-            Assert.Equal(150.0 * Kt, ap.Status.TasCommandMps * o.Cas / o.Tas, 9);
+            Assert.Equal(new AutopilotLimits().MinCasMps, ap.Status.TasCommandMps * o.Cas / o.Tas, 9);
         }
 
         [Fact]

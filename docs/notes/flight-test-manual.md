@@ -102,7 +102,7 @@ Build AutopilotTest Scene）を押すと、無ければ作られる。
 - Inspector の **Autopilot Runner** に目標（Target Heading Deg、Target Altitude M、Target Speed Kt）、ゲイン（Gains）、
   上限（Limits）がある。再生中に変えると次のステップから効く（ゲインと上限の単位はラジアン・m/s・G）。
 - 左上の一覧に「AP HDG 090 → 120 ...」と今の値と目標が出る。上限で削っているときは橙色になる。
-- 上限（G +7 / −2、迎え角 25°、ロール角 60°、上昇率 ±50 m/s、CAS 150 kt〜マッハ 0.6）はオートパイロットの仕様で、
+- 上限（G +7 / −2、迎え角 25°、ロール角 60°、上昇率 ±50 m/s、CAS 180 kt〜マッハ 0.6）はオートパイロットの仕様で、
   物理の計算には入っていない。結果は `docs/validation/autopilot.md`。
 
 ## うまくいかないとき

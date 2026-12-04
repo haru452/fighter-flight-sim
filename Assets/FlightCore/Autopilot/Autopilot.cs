@@ -109,6 +109,11 @@ namespace FlightCore.Control
             double climbCmd = Gains.AltitudeKp * (altitudeCmd - o.AltitudeM);
             if (climbCmd > Limits.MaxClimbMps) { climbCmd = Limits.MaxClimbMps; status.ClimbLimited = true; }
             if (climbCmd < -Limits.MaxClimbMps) { climbCmd = -Limits.MaxClimbMps; status.ClimbLimited = true; }
+            // Low-speed protection: climbing trades speed for height, so the allowed climb rate shrinks as CAS nears
+            // a floor 10 kt under the minimum speed target and turns into a descent below it (otherwise a climb at
+            // the slowest speed stalls). At the minimum target itself a modest climb is still allowed.
+            double allowed = Gains.LowSpeedClimbPerMps * (o.Cas - (Limits.MinCasMps - Gains.LowSpeedMarginMps));
+            if (climbCmd > allowed) { climbCmd = allowed; status.ClimbLimited = true; status.SpeedLimited = true; }
             status.ClimbCommandMps = climbCmd;
             double climb = -s.Attitude.RotateBodyToEarth(s.VelocityBody).Z;
             double cosPhi = System.Math.Cos(o.Phi);
