@@ -14,11 +14,15 @@ namespace FlightCore.Combat
     /// (SeekerFovRad), the target (when alive; brightness by aspect, Infrared.AircraftIntensity) and any decoys
     /// (flares). It steers by proportional navigation on the intensity-weighted centre of those (position and
     /// velocity) and turns its track direction to that centre, so a flare drifting away from the target pulls the
-    /// aim point after it and, once the target is outside the field of view, takes the missile with it. Angle noise
+    /// aim point after it and, once the target is outside the field of view, takes the missile with it. When the
+    /// field of view goes empty (the flare burnt out or fell away), the seeker searches its whole gimbal cone and
+    /// locks the target again if it is there (reacquisition), so a flare dropped too early only costs some time.
+    /// Angle noise
     /// (SeekerNoiseRad, smoothed with SeekerNoiseTauS) is added to the measured line-of-sight rate. Guidance stops
-    /// for good (Guided false, zero lateral command) when the field of view is empty, the aim point leaves the
-    /// gimbal cone, the line of sight turns faster than the track rate, or the target is dropped or dead.
-    /// Decoyed latches once the target makes up less than half of what the seeker sees.
+    /// for good (Guided false, zero lateral command) when the search finds nothing, or when the target itself
+    /// leaves the gimbal cone or its line of sight turns faster than the track rate (an aim point pulled there by a
+    /// flare instead sends the seeker searching), or the target is dropped or dead.
+    /// Decoyed is true while the target makes up less than half of what the seeker sees; WasDecoyed latches it.
     /// </para>
     /// <para>
     /// Fuze: after the arming time, the closest approach to the target (never to a flare) is found on the path
@@ -52,8 +56,10 @@ namespace FlightCore.Combat
         public bool Guided { get; private set; }
         /// <summary>Closest distance to the target so far (m).</summary>
         public double ClosestM { get; private set; }
-        /// <summary>True once the target was less than half of what the seeker saw (a flare took over).</summary>
+        /// <summary>True while the target is less than half of what the seeker sees (a flare has taken over).</summary>
         public bool Decoyed { get; private set; }
+        /// <summary>True once Decoyed has been true (stays true after a reacquisition).</summary>
+        public bool WasDecoyed { get; private set; }
         /// <summary>The point the seeker steered at on its last guided step.</summary>
         public Vec3 AimPointNed { get; private set; }
 
@@ -135,6 +141,17 @@ namespace FlightCore.Combat
                 sumP = sumP + s.PositionNed * s.Intensity;
                 sumV = sumV + s.VelocityNed * s.Intensity;
             }
+            if (sumW <= 0.0 && Guidance.InSeekerCone(_s.VelocityNed, targetPos - pos, _c.SeekerGimbalRad)
+                && (targetPos - pos).Length > 1e-9)
+            {
+                // Reacquisition: nothing in view, but the target is within the gimbal cone: look at it again.
+                _track = (targetPos - pos) / (targetPos - pos).Length;
+                double w = Infrared.AircraftIntensity(_c.Ir, targetTail, pos - targetPos);
+                sumW = w;
+                targetW = w;
+                sumP = targetPos * w;
+                sumV = targetVel * w;
+            }
             if (sumW <= 0.0)
             {
                 Guided = false;
@@ -143,20 +160,39 @@ namespace FlightCore.Combat
 
             Vec3 aim = sumP / sumW, aimVel = sumV / sumW;
             AimPointNed = aim;
-            if (targetW < 0.5 * sumW) Decoyed = true;
+            Decoyed = targetW < 0.5 * sumW;
+            if (Decoyed) WasDecoyed = true;
             Vec3 relPos = aim - pos, relVel = aimVel - _s.VelocityNed;
             double r = relPos.Length;
             if (r > 1e-9) _track = relPos / r;
 
-            if (!Guidance.InSeekerCone(_s.VelocityNed, relPos, _c.SeekerGimbalRad)
-                || Guidance.LineOfSightRate(relPos, relVel) > _c.SeekerRateRadPerS)
+            if (!Trackable(relPos, relVel))
             {
-                Guided = false;
-                return zero;
+                // The aim point got away (typically a flare passed close by). If it was not the target alone, search
+                // for the target as on an empty field of view; otherwise the track is lost for good.
+                Vec3 tRel = targetPos - pos, tVel = targetVel - _s.VelocityNed;
+                if (targetW >= sumW || tRel.Length <= 1e-9 || !Trackable(tRel, tVel))
+                {
+                    Guided = false;
+                    return zero;
+                }
+                aim = targetPos;
+                AimPointNed = aim;
+                Decoyed = false;
+                relPos = tRel;
+                relVel = tVel;
+                r = relPos.Length;
+                _track = relPos / r;
             }
             Vec3 cmd = Guidance.ProportionalNavigation(relPos, relVel, _c.NavConstant);
             if (_c.SeekerNoiseRad > 0.0 && r > 1e-6) cmd = cmd + NoiseCommand(relPos / r, relPos, relVel, dt);
             return cmd - new Vec3(0.0, 0.0, gravity); // also hold up against gravity
+        }
+
+        private bool Trackable(Vec3 relPos, Vec3 relVel)
+        {
+            return Guidance.InSeekerCone(_s.VelocityNed, relPos, _c.SeekerGimbalRad)
+                   && Guidance.LineOfSightRate(relPos, relVel) <= _c.SeekerRateRadPerS;
         }
 
         private bool InView(Vec3 rel, double cosFov)

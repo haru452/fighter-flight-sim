@@ -84,6 +84,19 @@ namespace FlightCore.UnitTests
         }
 
         [Fact]
+        public void Empty_field_of_view_reacquires_the_target_within_the_gimbal()
+        {
+            var c = new MissileConfig { SeekerNoiseRad = 0.0 };
+            Missile m = NewMissile(c);
+            Vec3 t = new Vec3(3000, 0, -3000);
+            m.Step(t, t, Zero, Tail, true, None, Atm, 9.80665, 0.01);
+            Vec3 away = new Vec3(3000, 400, -3000); // 7.6 deg off: outside the field of view, inside the gimbal
+            m.Step(away, away, Zero, Tail, true, None, Atm, 9.80665, 0.01);
+            Assert.True(m.Guided);
+            Assert.Equal(400.0, m.AimPointNed.Y, 9);
+        }
+
+        [Fact]
         public void Empty_field_of_view_loses_track_without_nan()
         {
             var c = new MissileConfig();
@@ -91,7 +104,7 @@ namespace FlightCore.UnitTests
             Vec3 t = new Vec3(3000, 0, -3000);
             m.Step(t, t, Zero, Tail, true, None, Atm, 9.80665, 0.01);
             Assert.True(m.Guided);
-            Vec3 away = new Vec3(3000, 400, -3000); // 7.6 deg off: inside the gimbal, outside the field of view
+            Vec3 away = new Vec3(0, 3000, -3000); // 90 deg off: outside the gimbal too, nothing to find
             m.Step(away, away, Zero, Tail, true, None, Atm, 9.80665, 0.01);
             Assert.False(m.Guided);
             int steps = 0;
@@ -103,6 +116,20 @@ namespace FlightCore.UnitTests
             }
             Assert.NotEqual(MissileStatus.Flying, m.Status);
             Assert.False(m.Guided);
+        }
+
+        [Fact]
+        public void Decoyed_clears_after_reacquisition_but_was_decoyed_stays()
+        {
+            var c = new MissileConfig { SeekerNoiseRad = 0.0 };
+            Missile m = NewMissile(c);
+            Vec3 t = new Vec3(3000, 0, -3000);
+            m.Step(t, t, Zero, Tail, true, new[] { Decoy(new Vec3(3000, 20, -3000), 2.0) }, Atm, 0.0, 0.01);
+            Assert.True(m.Decoyed);
+            m.Step(t, t, Zero, Tail, true, None, Atm, 0.0, 0.01); // the flare is gone
+            Assert.False(m.Decoyed);
+            Assert.True(m.WasDecoyed);
+            Assert.True(m.Guided);
         }
 
         [Fact]
