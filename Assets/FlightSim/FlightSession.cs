@@ -2,6 +2,7 @@ using FlightCore.Aircraft;
 using FlightCore.Atmosphere;
 using FlightCore.Control;
 using FlightCore.Dynamics;
+using FlightCore.Math;
 using FlightCore.Trim;
 
 namespace FlightSim
@@ -68,6 +69,8 @@ namespace FlightSim
         /// <summary>Steps taken since the start (or the last Reset).</summary>
         public long StepCount { get; private set; }
         public CsvRecorder Recorder { get; set; }
+        /// <summary>Raised after every fixed step (things that move with this aircraft, such as weapons, step here).</summary>
+        public event System.Action Stepped;
 
         /// <summary>Back to the trimmed start state with the trim controls.</summary>
         public void Reset()
@@ -78,6 +81,21 @@ namespace FlightSim
             if (Autopilot != null) Autopilot.Reset(Trim.Controls);
             StepCount = 0;
             _accumulated = 0.0;
+        }
+
+        /// <summary>
+        /// Like <see cref="Reset"/>, but the trimmed state is put at the given position and turned to the given heading
+        /// (psi, from north, clockwise). The trim was found at the start altitude; elsewhere it is only close.
+        /// </summary>
+        public void Restart(Vec3 positionNed, double headingRad)
+        {
+            Reset();
+            AircraftState s = Trim.State;
+            s.PositionNed = positionNed;
+            // Turn about the earth's down axis: the yaw rotation applied after the trim attitude.
+            double psi0 = Sim.Outputs(Trim.Controls).Psi;
+            s.Attitude = (Quat.FromEuler(0.0, 0.0, headingRad - psi0) * s.Attitude).Normalized();
+            Sim = SimulationFactory.CreateF16(_data, _atm, _xcg, s);
         }
 
         /// <summary>Adds the frame time and runs the due steps (max MaxStepsPerFrame). Returns the steps taken.</summary>
@@ -104,6 +122,7 @@ namespace FlightSim
             if (Recorder != null && Recorder.IsRecording) Recorder.Record(Sim, u);
             Sim.Step(u);
             StepCount++;
+            Stepped?.Invoke();
         }
     }
 }
