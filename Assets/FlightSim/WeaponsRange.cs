@@ -26,7 +26,7 @@ namespace FlightSim
         public const double TargetSpeedMps = 150.0;
         public const double TargetAheadM = 1500.0;
         public const double RespawnDelayS = 3.0;
-        public const int MissileCount = 2;
+        public const int MissileCount = 6; // an F-16 can carry six short-range IR missiles (wingtips and four underwing)
         public const double BreakNz = 7.0;
         public const double BreakBankRad = 80.0 * Units.DegToRad;
 

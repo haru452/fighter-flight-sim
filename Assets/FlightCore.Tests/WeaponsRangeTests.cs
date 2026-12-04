@@ -255,14 +255,12 @@ namespace FlightSim.Tests
         }
 
         [Test]
-        public void Only_two_missiles()
+        public void Only_six_missiles()
         {
             (FlightSession player, WeaponsRange range) = NewRange();
-            Assert.That(range.MissilesLeft, Is.EqualTo(2));
-            range.FireMissile();
-            range.FireMissile();
-            range.FireMissile();
-            Assert.That(range.Missiles.Count, Is.EqualTo(2));
+            Assert.That(range.MissilesLeft, Is.EqualTo(6));
+            for (int i = 0; i < 7; i++) range.FireMissile();
+            Assert.That(range.Missiles.Count, Is.EqualTo(6));
             Assert.That(range.MissilesLeft, Is.EqualTo(0));
         }
 
@@ -283,7 +281,7 @@ namespace FlightSim.Tests
             Assert.That(range.Gun.Bullets.Count, Is.EqualTo(0));
             Assert.That(range.Gun.RoundsLeft, Is.EqualTo(511));
             Assert.That(range.Missiles.Count, Is.EqualTo(0));
-            Assert.That(range.MissilesLeft, Is.EqualTo(2));
+            Assert.That(range.MissilesLeft, Is.EqualTo(6));
             Assert.That(range.TargetHits, Is.EqualTo(0));
             Assert.That(range.Trigger, Is.False);
             Assert.That(range.TargetAlive, Is.True);
