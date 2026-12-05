@@ -1,6 +1,7 @@
 using System.Text;
 using FlightCore.Atmosphere;
 using FlightCore.Combat;
+using FlightCore.Pilot;
 using FlightCore.Session;
 using UnityEngine;
 
@@ -34,11 +35,6 @@ namespace FlightSim
         [SerializeField] private double pitchTrimDegPerSecond = 0.5;
         [Tooltip("Stability augmentation (alpha + rate feedback) on at the start; F toggles it in flight")]
         [SerializeField] private bool sasOnAtStart = false;
-
-        [Header("Pilot (human in the cockpit; not used for AI aircraft)")]
-        [Tooltip("G the pilot tolerates (about 9 with a G-suit and straining manoeuvre). Above it the screen greys out, "
-                 + "blacks out and the pilot loses consciousness (stick neutral) until recovery.")]
-        [SerializeField] private double gToleranceG = 9.0;
 
         [Header("Weapons range (gun, missiles and a target aircraft to shoot at)")]
         [Tooltip("Space fires the gun, M a missile, T makes the target break, G drops its flares; Backspace also resets the range")]
@@ -101,7 +97,7 @@ namespace FlightSim
             _pitchTrim = new PitchTrim(pitchTrimDegPerSecond * System.Math.PI / 180.0);
             Session.Sas.Enabled = sasOnAtStart;
             _throttle = Session.TrimControls.Throttle;
-            _gTolerance = new GTolerance(gToleranceG);
+            _gTolerance = new GTolerance(new GToleranceConfig(), (ulong)weaponsSeed);
             if (weaponsRange) StartWeaponsRange();
         }
 
@@ -151,8 +147,8 @@ namespace FlightSim
             _throttle = _throttle < 0.0 ? 0.0 : (_throttle > 1.0 ? 1.0 : _throttle);
             _pitchTrim.Update(pilot.PitchTrim, dt);
             _gTolerance.Update(Outputs.LoadFactorG, dt);
-            // Unconscious pilot: the stick goes back to neutral (trim and throttle stay where they were).
-            bool awake = _gTolerance.Stage != GStage.GLoc;
+            // A-LOC or unconscious pilot: the stick goes back to neutral (trim and throttle stay where they were).
+            bool awake = !_gTolerance.ControlLost;
             Session.Controls = ControlMapping.Map(_pitchTrim.Apply(Session.TrimControls),
                                                   _pitchAxis.Update(awake ? pilot.Pitch : 0f, dt),
                                                   _rollAxis.Update(awake ? pilot.Roll : 0f, dt),
