@@ -19,7 +19,7 @@ namespace FlightCore.Combat.Matches
     {
         public static StartPose[] Poses(MatchConfig c)
         {
-            var rng = new SeededRandom(c.Seed);
+            var rng = new SeededRandom(SeededRandom.Mix(c.Seed));
             var poses = new StartPose[2 * c.TeamSize];
             for (int team = 0; team < 2; team++)
             {

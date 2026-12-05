@@ -37,7 +37,7 @@ namespace FlightCore.UnitTests
             {
                 Command = AutopilotCommand.Hold(0.0, 3000.0, 230.0),
                 Trigger = m.TimeS < 0.9,         // decisions at 0 and 0.5 s: 1 s of fire
-                MissileTarget = m.TimeS < 0.1 ? 3 : -1,
+                FireMissile = m.TimeS < 0.1, MissileTarget = 3,
                 Flares = m.TimeS < 0.1           // one press: 2 pairs
             });
             Match match = NewMatch(new MatchConfig(), p);

@@ -31,6 +31,11 @@ namespace FlightCore.Combat.Matches
         public double DecisionIntervalS = 0.5;
         public double Xcg = 0.30;
         public int MissilesPerAircraft = 6;
+        /// <summary>
+        /// Whether missiles can hit (and be drawn to) friends. On, as with real IR missiles, which cannot tell friend
+        /// from foe (the user's decision, 2026-12-05); off makes missiles ignore friends. Gun rounds always hit friends.
+        /// </summary>
+        public bool MissilesHitFriends = true;
         /// <summary>Whether a person sits in each aircraft (G model on). Stage 6's support aircraft are unmanned.</summary>
         public bool[] Manned = { true, true, true, true, true, true };
         public GunConfig Gun = new GunConfig();

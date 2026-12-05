@@ -113,5 +113,36 @@ namespace FlightCore.UnitTests
             Assert.False(m.Guided);
             Assert.Equal(MissileStatus.Flying, m.Status);
         }
-    }
+    
+        [Fact]
+        public void A_side_can_be_ignored_by_seeker_and_fuze()
+        {
+            // The crossing aircraft is on the launcher's side (1): with that side ignored the fuze stays quiet.
+            Missile m = Launch(Plain(), false);
+            var bodies = new[]
+            {
+                Body(new Vec3(-50, 0, -3000), new Vec3(200, 0, 0)),
+                Body(new Vec3(20000, 5000, -3000), new Vec3(0, 0, 0)),
+                Body(new Vec3(900, -100, -3000), new Vec3(0, 100, 0))
+            };
+            bodies[0].Side = 1;
+            bodies[1].Side = 2;
+            bodies[2].Side = 1;
+            int n = (int)System.Math.Round(2.0 / Dt);
+            for (int i = 0; i < n && m.Status == MissileStatus.Flying; i++)
+            {
+                Move(bodies);
+                m.Step(bodies, 1, 0, null, Atm, 0.0, Dt, 1);
+            }
+            Assert.Equal(-1, m.FuzedIndex);
+
+            // And the seeker no longer sees it: the aim point stays on the target.
+            Missile g = Launch(Plain(), true);
+            var pair = new[] { Body(new Vec3(2000, -5, -3000), new Vec3(0, 0, 0)), Body(new Vec3(2000, 5, -3000), new Vec3(0, 0, 0)) };
+            pair[0].Side = 2;
+            pair[1].Side = 1;
+            g.Step(pair, 0, -1, null, Atm, 0.0, Dt, 1);
+            Assert.True(System.Math.Abs(g.AimPointNed.Y + 5.0) < 0.5, "aim y " + g.AimPointNed.Y);
+        }
+}
 }

@@ -56,7 +56,7 @@ namespace FlightCore.Combat.Matches
         /// <summary>Seed for one random part (1 gun, 2 flares, 3 G model, 4 missiles, 5 pilot) of one aircraft.</summary>
         public static ulong PartSeed(MatchConfig c, int index, int part)
         {
-            return c.Seed * 1000003UL + (ulong)(index * 16 + part);
+            return SeededRandom.Mix(SeededRandom.Mix(c.Seed) + (ulong)(index * 16 + part));
         }
     }
 }

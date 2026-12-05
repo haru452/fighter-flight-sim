@@ -42,6 +42,8 @@ namespace FlightCore.Combat
         public Vec3 VelocityNed;
         public Vec3 TailDirNed;
         public bool Alive;
+        /// <summary>Side (team) of the aircraft; a missile can be told to ignore one side (its own).</summary>
+        public int Side;
     }
 
     public sealed class Missile
@@ -116,8 +118,11 @@ namespace FlightCore.Combat
         /// decoys), and the fuze works on any living aircraft except the launcher, the first in the list that meets
         /// the fuze condition (<see cref="FuzedIndex"/>). When the target is gone the missile flies on unguided.
         /// </summary>
+        /// <param name="ignoreSide">Aircraft of this side are neither seen nor fuzed on (-1: none). A match passes
+        /// the launcher's team when missiles must not hit friends.</param>
         public void Step(IReadOnlyList<AirBody> bodies, int targetIndex, int launcherIndex,
-                         IReadOnlyList<IrSource> decoys, IAtmosphere atm, double gravity, double dt)
+                         IReadOnlyList<IrSource> decoys, IAtmosphere atm, double gravity, double dt,
+                         int ignoreSide = -1)
         {
             if (Status != MissileStatus.Flying) return;
             AirBody target = bodies[targetIndex];
@@ -131,7 +136,7 @@ namespace FlightCore.Combat
                 for (int k = 0; k < bodies.Count; k++)
                 {
                     AirBody o = bodies[k];
-                    if (k == targetIndex || k == launcherIndex || !o.Alive) continue;
+                    if (k == targetIndex || k == launcherIndex || !o.Alive || o.Side == ignoreSide) continue;
                     _sources.Add(new IrSource
                     {
                         PositionNed = o.BeforeNed, VelocityNed = o.VelocityNed,
@@ -155,7 +160,7 @@ namespace FlightCore.Combat
                 for (int k = 0; k < bodies.Count; k++)
                 {
                     AirBody o = bodies[k];
-                    if (k == launcherIndex || !o.Alive) continue;
+                    if (k == launcherIndex || !o.Alive || o.Side == ignoreSide) continue;
                     Vec3 a = before - o.BeforeNed, b = _s.PositionNed - o.AfterNed;
                     double closest = HitTest.ClosestDistance(a, b);
                     bool passed = b.Length > closest + 1e-9;

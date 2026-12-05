@@ -20,7 +20,8 @@ namespace FlightCore.Combat.Matches
     ///    while control is lost the gun and flares are off, and in a G-LOC the aircraft flies as with the stick let
     ///    go: 1 G at the bank and speed it had when the pilot passed out (so the G falls and the pilot wakes);
     /// 3. flares, then every gun in index order (rounds hit any aircraft still in, friends too; the 10th hit removes
-    ///    it), then every missile in launch order (the fuze works on any aircraft but its launcher);
+    ///    it), then every missile in launch order (the fuze works on any aircraft but its launcher; friends are
+    ///    neither seen nor hit unless MatchConfig.MissilesHitFriends);
     /// 4. aircraft below 0 m crash; beyond ArenaRadiusM horizontally or above CeilingM they are out of the arena;
     /// 5. the clock advances; a team with nobody left loses (both at once: a draw); at MaxTimeS it is a draw.
     /// An aircraft that is out is no longer flown or hit, but the rounds and missiles it fired fly on.
@@ -113,7 +114,7 @@ namespace FlightCore.Combat.Matches
                     Combatant c = _combatants[i];
                     if (!c.Alive || (c.Pilot != null && c.Pilot.ControlLost)) continue;
                     _orders[i] = _pilots[i].Decide(this, i);
-                    if (_orders[i].MissileTarget >= 0) FireMissile(i, _orders[i].MissileTarget);
+                    if (_orders[i].FireMissile) FireMissile(i, _orders[i].MissileTarget);
                 }
 
             for (int i = 0; i < n; i++)
@@ -149,7 +150,8 @@ namespace FlightCore.Combat.Matches
                 {
                     BeforeNed = before.PositionNed, AfterNed = after.PositionNed,
                     VelocityNed = after.Attitude.RotateBodyToEarth(after.VelocityBody),
-                    TailDirNed = after.Attitude.RotateBodyToEarth(new Vec3(-1.0, 0.0, 0.0)), Alive = c.Alive
+                    TailDirNed = after.Attitude.RotateBodyToEarth(new Vec3(-1.0, 0.0, 0.0)), Alive = c.Alive,
+                    Side = (int)c.Team
                 };
             }
 
@@ -191,7 +193,8 @@ namespace FlightCore.Combat.Matches
                 Missile m = _missiles[j];
                 if (m.Status != MissileStatus.Flying) continue;
                 for (int k = 0; k < n; k++) _bodies[k].Alive = _combatants[k].Alive;
-                m.Step(_bodies, _missileTarget[j], _missileLauncher[j], _decoys, _atm, g, dt);
+                int ignore = _c.MissilesHitFriends ? -1 : (int)_combatants[_missileLauncher[j]].Team;
+                m.Step(_bodies, _missileTarget[j], _missileLauncher[j], _decoys, _atm, g, dt, ignore);
                 if (m.Status == MissileStatus.Hit && _combatants[m.FuzedIndex].Alive)
                     Remove(m.FuzedIndex, Removal.Missile, _missileLauncher[j]);
             }

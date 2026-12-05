@@ -47,7 +47,8 @@ namespace FlightCore.Combat.Matches
             }
             return new PilotOrders
             {
-                Command = AutopilotCommand.InnerLoop(nz, bank, speed), Trigger = trigger, MissileTarget = target,
+                Command = AutopilotCommand.InnerLoop(nz, bank, speed), Trigger = trigger, FireMissile = target >= 0,
+                MissileTarget = target,
                 Flares = flares
             };
         }

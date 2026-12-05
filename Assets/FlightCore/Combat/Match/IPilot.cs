@@ -8,7 +8,9 @@ namespace FlightCore.Combat.Matches
         public AutopilotCommand Command;
         /// <summary>Gun trigger held until the next decision.</summary>
         public bool Trigger;
-        /// <summary>Index of the enemy to fire one missile at now, or -1.</summary>
+        /// <summary>Fire one missile now, at <see cref="MissileTarget"/>.</summary>
+        public bool FireMissile;
+        /// <summary>Index of the enemy to fire at (read only when <see cref="FireMissile"/> is set).</summary>
         public int MissileTarget;
         /// <summary>Flare button held until the next decision.</summary>
         public bool Flares;

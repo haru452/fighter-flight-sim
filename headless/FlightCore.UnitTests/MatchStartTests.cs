@@ -92,5 +92,35 @@ namespace FlightCore.UnitTests
             Assert.True(k.Session.Sas.Enabled);
             Assert.Equal(9.0, k.Session.Autopilot.Limits.MaxNz);
         }
-    }
+    
+        [Fact]
+        public void Consecutive_seeds_give_unrelated_starts()
+        {
+            // The lead's north jitter for seed s and s + 1 must not follow each other (correlation near 0).
+            int n = 400;
+            var a = new double[n];
+            var b = new double[n];
+            for (int k = 0; k < n; k++)
+            {
+                a[k] = MatchStart.Poses(new MatchConfig { Seed = (ulong)(k + 1) })[0].PositionNed.X;
+                b[k] = MatchStart.Poses(new MatchConfig { Seed = (ulong)(k + 2) })[0].PositionNed.X;
+            }
+            double ma = 0, mb = 0;
+            for (int k = 0; k < n; k++) { ma += a[k] / n; mb += b[k] / n; }
+            double sab = 0, saa = 0, sbb = 0;
+            for (int k = 0; k < n; k++)
+            {
+                sab += (a[k] - ma) * (b[k] - mb);
+                saa += (a[k] - ma) * (a[k] - ma);
+                sbb += (b[k] - mb) * (b[k] - mb);
+            }
+            double r = sab / System.Math.Sqrt(saa * sbb);
+            Assert.True(System.Math.Abs(r) < 0.15, "correlation " + r);
+            // The first draws of seeds 1, 2, 3 must not step evenly.
+            double x1 = MatchStart.Poses(new MatchConfig { Seed = 1 })[0].PositionNed.X;
+            double x2 = MatchStart.Poses(new MatchConfig { Seed = 2 })[0].PositionNed.X;
+            double x3 = MatchStart.Poses(new MatchConfig { Seed = 3 })[0].PositionNed.X;
+            Assert.True(System.Math.Abs((x2 - x1) - (x3 - x2)) > 10.0, "even steps " + (x2 - x1) + " " + (x3 - x2));
+        }
+}
 }

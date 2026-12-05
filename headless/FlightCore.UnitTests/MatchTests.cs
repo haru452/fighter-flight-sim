@@ -213,5 +213,45 @@ namespace FlightCore.UnitTests
             Run(m, 10.0);
             Assert.Equal(20, pull.Calls);
         }
-    }
+    
+        [Fact]
+        public void Orders_without_a_missile_order_fire_nothing()
+        {
+            // A pilot that sets only the command: no missile may leave (the default must not mean "aircraft 0").
+            var lazy = new ScriptPilot((mm, i) => new PilotOrders { Command = AutopilotCommand.Hold(System.Math.PI, 3000.0, 230.0) });
+            Match m = NewMatch(Config(), null, null, null, lazy, lazy, lazy);
+            Run(m, 2.0);
+            Assert.Empty(m.Missiles);
+        }
+
+        // Blue 0 fires a guided missile at red 3, 3 km ahead on the same heading; blue 1 flies 600 m ahead in its path.
+        private static Missile MissileThroughWingman(bool hitFriends)
+        {
+            MatchConfig c = Config();
+            c.MissilesHitFriends = hitFriends;
+            var fire = new ScriptPilot((mm, i) => new PilotOrders
+            {
+                Command = AutopilotCommand.Hold(0.0, 3000.0, 230.0), FireMissile = mm.TimeS < 0.1, MissileTarget = 3
+            });
+            Match m = NewMatch(c, fire);
+            Place(m, 3, Pos(m, 0) + new Vec3(3000, 0, 0), 0.0);
+            Place(m, 1, Pos(m, 0) + new Vec3(600, 0, 0), 0.0);
+            Run(m, 3.0);
+            Assert.Single(m.Missiles);
+            return m.Missiles[0];
+        }
+
+        [Fact]
+        public void Missiles_hit_friends_by_default()
+        {
+            Assert.True(new MatchConfig().MissilesHitFriends);
+            Assert.Equal(1, MissileThroughWingman(true).FuzedIndex);
+        }
+
+        [Fact]
+        public void Missiles_can_be_set_to_ignore_friends()
+        {
+            Assert.NotEqual(1, MissileThroughWingman(false).FuzedIndex);
+        }
+}
 }
