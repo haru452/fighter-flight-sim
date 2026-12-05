@@ -71,16 +71,17 @@ namespace FlightCore.Control
             double cmd = nzCmd;
             if (cmd > Limits.MaxNz) { cmd = Limits.MaxNz; status.NzLimited = true; }
             if (cmd < Limits.MinNz) { cmd = Limits.MinNz; status.NzLimited = true; }
-            // Alpha protection: lift (and so load factor) grows about linearly with alpha above the zero-lift alpha,
-            // so the load factor at the alpha limit is estimated as nz (alphaMax - alpha0) / (alpha - alpha0), and the
-            // pitch rate is added to alpha as a lead so a fast pull is caught before it overshoots.
-            double alphaLead = o.AlphaRad + Gains.AlphaLeadS * s.OmegaBody.Y;
-            if (alphaLead > Gains.ZeroLiftAlphaRad + 0.02)
-            {
-                double ceiling = o.LoadFactorG * (Limits.MaxAlphaRad - Gains.ZeroLiftAlphaRad)
-                                 / (alphaLead - Gains.ZeroLiftAlphaRad);
-                if (cmd > ceiling) { cmd = ceiling; status.AlphaLimited = true; }
-            }
+            // Alpha protection: the load factor may rise only in proportion to the alpha left below the limit, so the
+            // command settles where alpha sits at the limit (a ratio estimate nz (alphaMax - alpha0) / (alpha - alpha0)
+            // went wild near the zero-lift alpha at high speed). The pitch rate beyond the steady turn's
+            // g (nz - cos(theta) cos(phi)) / V is added to alpha as a lead, so a fast pull is caught before it
+            // overshoots; the steady turn rate itself is not a coming alpha rise (counting it stopped 9 G turns at
+            // alpha 20 deg instead of 25).
+            double qSteady = EquationsOfMotion.StandardGravity * (o.LoadFactorG - System.Math.Cos(o.Theta) * System.Math.Cos(o.Phi))
+                             / System.Math.Max(o.Tas, 1.0);
+            double alphaLead = o.AlphaRad + Gains.AlphaLeadS * (s.OmegaBody.Y - qSteady) + Gains.AlphaSteadyLeadS * qSteady;
+            double ceiling = o.LoadFactorG + Gains.AlphaLimitGPerRad * (Limits.MaxAlphaRad - alphaLead);
+            if (cmd > ceiling) { cmd = ceiling; status.AlphaLimited = true; }
             status.NzCommand = cmd;
             _nz.Kp = Gains.NzKp;
             _nz.Ki = Gains.NzKi;

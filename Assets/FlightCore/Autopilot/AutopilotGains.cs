@@ -15,10 +15,18 @@ namespace FlightCore.Control
         public double NzKi = 0.3;
         /// <summary>Pitch-rate damping in the load-factor loop (rad elevator per rad/s).</summary>
         public double NzKq = 0.0;
-        /// <summary>Alpha of zero lift in the F-16 tables (Cz crosses 0 at about -1.5 deg), for the alpha protection.</summary>
-        public double ZeroLiftAlphaRad = -1.5 * Units.DegToRad;
-        /// <summary>Alpha protection lead: alpha + this time x pitch rate is checked against the limit.</summary>
-        public double AlphaLeadS = 0.25;
+        // Alpha protection (stage 3): load factor allowed above the present one per rad of alpha left below the
+        // limit, and the lead times on the pitch rate beyond the steady turn's rate and on the steady rate itself.
+        // Grid-searched (lead 0.25-1.5 s, gain 10-80, steady lead 0-0.1 s): a 7 G wings-level pull at 150 m/s peaks
+        // at alpha 25.0 deg (xcg 0.30) and 25.7 deg (xcg 0.35); a 9 G combat turn holds 9.0 G at 1000 m, 250 m/s
+        // and reaches alpha 24 deg at 3000 m, 190 m/s. The full pitch rate as lead (0.25 s, stage 2) stopped such
+        // turns at alpha 20 deg.
+        /// <summary>Alpha protection: load factor allowed above the present one per rad of alpha left below the limit.</summary>
+        public double AlphaLimitGPerRad = 40.0;
+        /// <summary>Alpha protection lead on the pitch rate beyond the steady turn's rate (s).</summary>
+        public double AlphaLeadS = 0.5;
+        /// <summary>Alpha protection lead on the steady turn's pitch rate (s): a small margin for a steady pull.</summary>
+        public double AlphaSteadyLeadS = 0.05;
 
         // Bank angle -> aileron (P on the angle, D on the roll rate).
         public double BankKp = 0.5;

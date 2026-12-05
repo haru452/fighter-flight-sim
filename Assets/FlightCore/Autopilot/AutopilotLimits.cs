@@ -18,5 +18,17 @@ namespace FlightCore.Control
         public double MaxClimbMps = 50.0;
         public double MinCasMps = 180.0 * 0.514444;
         public double MaxMach = 0.6;
+
+        /// <summary>
+        /// Limits for air combat (stage 3 design 6.3): the defaults with the F-16's full +9 G, 85 deg of bank and
+        /// Mach 0.8. Within Mach 0.6 the tables give only about 8 G at alpha 25 deg (1000 m), so 9 G needs more speed.
+        /// The tables have no Mach axis: from 0.6 to 0.8 they are used as they are (JSBSim's F-16 also keeps its
+        /// low-speed lift and drag up to Mach 0.81), which is an approximation. Alpha stays capped at 25 deg, so
+        /// higher up or slower the turn ends at the alpha limit below 9 G.
+        /// </summary>
+        public static AutopilotLimits Combat()
+        {
+            return new AutopilotLimits { MaxNz = 9.0, MaxBankRad = 85.0 * Units.DegToRad, MaxMach = 0.8 };
+        }
     }
 }

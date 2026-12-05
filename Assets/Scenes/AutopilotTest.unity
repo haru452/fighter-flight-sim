@@ -454,8 +454,9 @@ MonoBehaviour:
     NzKp: 0.2
     NzKi: 0.3
     NzKq: 0
-    ZeroLiftAlphaRad: -0.026179938779914945
-    AlphaLeadS: 0.25
+    AlphaLimitGPerRad: 40
+    AlphaLeadS: 0.5
+    AlphaSteadyLeadS: 0.05
     BankKp: 0.5
     BankKd: 0.1
     SpeedKp: 0.1

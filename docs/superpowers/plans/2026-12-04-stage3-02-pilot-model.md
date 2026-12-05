@@ -24,6 +24,7 @@
 3. 相手との相対位置が 0（同じ位置）で見える角度の計算が NaN になる → 見えている扱いにする（Task 2 の `Sees_handles_zero_offset`）。
 4. Backspace（Reset）のあと A-LOC の長さが前の試合の続きの乱数になる → Reset でシードからやり直し、同じシードなら同じ長さ（Task 2 の `Reset_restarts_the_random_sequence`）。
 5. 9G の指示で、迎え角の上限 25° を越える・9G を大きく越える → 上限が効く（Task 3 の `Combat_limits_reach_9g_low_and_fast` と `Combat_limits_stop_at_alpha_25_higher_up`）。
+6. 迎え角の保護を作り直したことで、段階 2 の引き起こし（重心 0.35）で迎え角が行き過ぎる → 段階 2 のテスト `Alpha_protection_holds_below_limit_on_full_g_command` がそのまま通る。
 
 ---
 
@@ -90,16 +91,21 @@ Reset_returns_to_normal                  // 疲れ 0、Normal、Dimming 0、Cont
 - [ ] **Step 6: コミット** `feat: move the pilot G model into the core with A-LOC and vision limits`
 
 ### Task 3: 試合用のオートパイロットの上限
-**Files:** Modify `Assets/FlightCore/Autopilot/AutopilotLimits.cs`、Test `headless/FlightCore.UnitTests/AutopilotCombatLimitsTests.cs`
+> **2026-12-05 に変えた（本人と相談）:** 最初の形（マッハ 0.6 のまま、1000 m・200 m/s で 9G）では 7.2G しか出なかった。迎え角の保護が定常旋回の機首の回りを先読みしていて、迎え角 20° で止まっていたため（速いときは振動もした）。直しても、マッハ 0.6 以下では迎え角 25° で約 8.3G が限界だった。そのため、試合ではマッハの上限を 0.8 にし（表はそのまま使う近似）、迎え角の保護を作り直した。下の内容は変えたあとのもの。
+
+**Files:** Modify `Assets/FlightCore/Autopilot/AutopilotLimits.cs`、`Assets/FlightCore/Autopilot/Autopilot.cs`、`Assets/FlightCore/Autopilot/AutopilotGains.cs`、`Assets/Scenes/AutopilotTest.unity`（ゲインの欄）、`docs/validation/autopilot.md`、Test `headless/FlightCore.UnitTests/AutopilotCombatLimitsTests.cs`
 
 **Interfaces:**
-- Produces: `public static AutopilotLimits AutopilotLimits.Combat()`: 既定値と同じで、`MaxNz = 9.0`、`MaxBankRad = 85° in rad` だけ違う。
+- Produces: `public static AutopilotLimits AutopilotLimits.Combat()`: 既定値と同じで、`MaxNz = 9.0`、`MaxBankRad = 85° in rad`、`MaxMach = 0.8` だけ違う。
+- 迎え角の保護: 許す G = 今の G + `AlphaLimitGPerRad`（40）×（上限の迎え角 − 先読みした迎え角）。先読みした迎え角 = 迎え角 + `AlphaLeadS`（0.5 s）×（ピッチ角速度 − 定常旋回の角速度 g(nz − cosθ cosφ)/V）+ `AlphaSteadyLeadS`（0.05 s）× 定常旋回の角速度。`ZeroLiftAlphaRad` はやめる。
 
 - [ ] **Step 1: 失敗するテストを書く**（`FlightSession` に `Autopilot = new Autopilot(new AutopilotGains(), AutopilotLimits.Combat(), s.TrimControls)` を付け、`Command = AutopilotCommand.InnerLoop(9.0, 85° in rad, 速さ)` で 5 秒飛ばす）
 ```csharp
-Combat_limits_reach_9g_low_and_fast       // 高度 1000 m・200 m/s で始め、2 s 以内に LoadFactorG ≥ 8.7、全体で ≤ 9.3、NaN なし
-Combat_limits_stop_at_alpha_25_higher_up  // 高度 3000 m・190 m/s で始め、迎え角が 25.5° を越えない、Status.AlphaLimited が一度は true
-Default_limits_are_unchanged              // new AutopilotLimits().MaxNz == 7.0、MaxBankRad == 60°
+Combat_limits_reach_9g_low_and_fast       // 高度 1000 m・250 m/s（マッハ 0.74）で始め、2 s 以内に LoadFactorG ≥ 8.7、全体で ≤ 9.3、NaN なし
+Combat_limits_stop_at_alpha_25_higher_up  // 高度 3000 m・190 m/s で始め、迎え角が 25.5° を越えない、23.5° までは届く、Status.AlphaLimited が一度は true
+Default_limits_are_unchanged              // new AutopilotLimits().MaxNz == 7.0、MaxBankRad == 60°、MaxMach == 0.6
+Combat_limits_allow_mach_0_8              // Combat().MaxMach == 0.8、MaxAlphaRad == 25°
+// G は SAS を足したあとの操縦（実際にかかっている値）で測る
 ```
 - [ ] **Step 2: 失敗を確かめる** → **Step 3: 実装** → **Step 4: `dotnet test headless/FlightCore.Headless.sln` すべて PASS**（1000 m・200 m/s で 9G に届かないときは、届いた G を記録して止め、本人と相談する）
 - [ ] **Step 5: コミット** `feat: add combat autopilot limits for 9 G turns`。本人に Unity で再生してもらい（手動のシーンで 9G 前後を続けて、グレーアウト → A-LOC で操縦が 1〜3 秒効かない → 気絶）、EditMode の Run All を頼む。よければ `develop` にマージ。
