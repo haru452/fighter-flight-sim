@@ -10,6 +10,18 @@ namespace FlightCore.Combat
         private double _spare;
         private bool _hasSpare;
 
+        /// <summary>
+        /// SplitMix64 finalizer: spreads nearby seeds (1, 2, 3 ...) over the whole range, so the streams of
+        /// consecutive seeds do not start in step with each other. Used to derive seeds, not inside the generator.
+        /// </summary>
+        public static ulong Mix(ulong z)
+        {
+            z += 0x9E3779B97F4A7C15UL;
+            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+            z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+            return z ^ (z >> 31);
+        }
+
         public SeededRandom(ulong seed)
         {
             _state = seed == 0 ? 0x9E3779B97F4A7C15UL : seed;

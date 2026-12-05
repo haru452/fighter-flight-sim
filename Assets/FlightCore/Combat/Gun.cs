@@ -18,6 +18,14 @@ namespace FlightCore.Combat
     /// A hit is the bullet's path, seen from the target (both move during the step), passing within the hit radius
     /// of the target's centre, so a fast round cannot slip through between steps.
     /// </summary>
+    /// <summary>An aircraft the rounds can hit this step: where it was before and after the step.</summary>
+    public struct GunTarget
+    {
+        public Vec3 BeforeNed;
+        public Vec3 AfterNed;
+        public bool Alive;
+    }
+
     public sealed class Gun
     {
         private readonly GunConfig _c;
@@ -25,6 +33,8 @@ namespace FlightCore.Combat
         private readonly List<Bullet> _bullets = new List<Bullet>();
         private double _due;      // rounds owed by the rate of fire, carried between steps
         private int _fired;
+        private readonly GunTarget[] _one = new GunTarget[1];
+        private readonly int[] _oneHits = new int[1];
 
         public Gun(GunConfig config, ulong seed)
         {
@@ -40,6 +50,20 @@ namespace FlightCore.Combat
         public int Step(bool trigger, in AircraftState shooter, Vec3 targetBeforeNed, Vec3 targetAfterNed,
                         bool targetAlive, double gravity, double dt)
         {
+            _one[0] = new GunTarget { BeforeNed = targetBeforeNed, AfterNed = targetAfterNed, Alive = targetAlive };
+            Step(trigger, shooter, _one, _oneHits, gravity, dt);
+            return _oneHits[0];
+        }
+
+        /// <summary>
+        /// Same, against several aircraft: hits[k] (cleared first) gets the rounds that hit targets[k] this step. A
+        /// round hits at most one aircraft, the nearest within the hit radius; dead ones are passed through. The
+        /// shooter itself is passed (if at all) as not alive.
+        /// </summary>
+        public void Step(bool trigger, in AircraftState shooter, IReadOnlyList<GunTarget> targets, int[] hits,
+                         double gravity, double dt)
+        {
+            for (int k = 0; k < targets.Count; k++) hits[k] = 0;
             if (trigger && RoundsLeft > 0)
             {
                 _due += _c.RoundsPerSecond * dt;
@@ -51,7 +75,6 @@ namespace FlightCore.Combat
             }
             else _due = 0.0;
 
-            int hits = 0;
             var g = new Vec3(0.0, 0.0, gravity);
             for (int i = _bullets.Count - 1; i >= 0; i--)
             {
@@ -60,17 +83,28 @@ namespace FlightCore.Combat
                 b.PositionNed = p0 + b.VelocityNed * dt + g * (0.5 * dt * dt);
                 b.VelocityNed = b.VelocityNed + g * dt;
                 b.AgeS += dt;
-                if (targetAlive
-                    && HitTest.ClosestDistance(p0 - targetBeforeNed, b.PositionNed - targetAfterNed) <= _c.HitRadiusM)
+                int hit = -1;
+                double best = _c.HitRadiusM;
+                for (int k = 0; k < targets.Count; k++)
                 {
-                    hits++;
+                    GunTarget t = targets[k];
+                    if (!t.Alive) continue;
+                    double d = HitTest.ClosestDistance(p0 - t.BeforeNed, b.PositionNed - t.AfterNed);
+                    if (d <= best)
+                    {
+                        best = d;
+                        hit = k;
+                    }
+                }
+                if (hit >= 0)
+                {
+                    hits[hit]++;
                     _bullets.RemoveAt(i);
                     continue;
                 }
                 if (b.AgeS >= _c.LifetimeS - 1e-9) _bullets.RemoveAt(i);
                 else _bullets[i] = b;
             }
-            return hits;
         }
 
         public void Reset()

@@ -34,6 +34,18 @@ namespace FlightCore.Combat
     /// MinSpeedMps.
     /// </para>
     /// </summary>
+    /// <summary>An aircraft as a missile sees it in one step (positions before and after, velocity, tail direction).</summary>
+    public struct AirBody
+    {
+        public Vec3 BeforeNed;
+        public Vec3 AfterNed;
+        public Vec3 VelocityNed;
+        public Vec3 TailDirNed;
+        public bool Alive;
+        /// <summary>Side (team) of the aircraft; a missile can be told to ignore one side (its own).</summary>
+        public int Side;
+    }
+
     public sealed class Missile
     {
         private static readonly IReadOnlyList<IrSource> NoDecoys = new IrSource[0];
@@ -48,6 +60,9 @@ namespace FlightCore.Combat
         private readonly Dictionary<int, double> _slowS = new Dictionary<int, double>();
         private readonly HashSet<int> _rejected = new HashSet<int>();
         private const int TargetId = -1;
+        private const int OtherAircraftId = -100; // other aircraft are seen as sources -100 - index
+        private readonly AirBody[] _one = new AirBody[1];
+        private readonly List<IrSource> _sources = new List<IrSource>();
 
         public Missile(MissileConfig config, MissileState launch, bool guided, ulong seed)
         {
@@ -56,6 +71,7 @@ namespace FlightCore.Combat
             Guided = guided;
             _rng = new SeededRandom(seed);
             ClosestM = double.MaxValue;
+            FuzedIndex = -1;
         }
 
         public MissileState State { get { return _s; } }
@@ -67,6 +83,8 @@ namespace FlightCore.Combat
         public bool Decoyed { get; private set; }
         /// <summary>True once Decoyed has been true (stays true after a reacquisition).</summary>
         public bool WasDecoyed { get; private set; }
+        /// <summary>Index (in the bodies given to Step) of the aircraft the fuze went off at, or -1.</summary>
+        public int FuzedIndex { get; private set; }
         /// <summary>The point the seeker steered at on its last guided step.</summary>
         public Vec3 AimPointNed { get; private set; }
 
@@ -86,26 +104,73 @@ namespace FlightCore.Combat
         public void Step(Vec3 targetBeforeNed, Vec3 targetAfterNed, Vec3 targetVelNed, Vec3 targetTailDirNed,
                          bool targetAlive, IReadOnlyList<IrSource> decoys, IAtmosphere atm, double gravity, double dt)
         {
+            _one[0] = new AirBody
+            {
+                BeforeNed = targetBeforeNed, AfterNed = targetAfterNed, VelocityNed = targetVelNed,
+                TailDirNed = targetTailDirNed, Alive = targetAlive
+            };
+            Step(_one, 0, -1, decoys, atm, gravity, dt);
+        }
+
+        /// <summary>
+        /// One step among several aircraft (a match): bodies[targetIndex] is the aircraft the missile was fired at;
+        /// every other living aircraft except the launcher is seen by the seeker as an infrared source (with the
+        /// decoys), and the fuze works on any living aircraft except the launcher, the first in the list that meets
+        /// the fuze condition (<see cref="FuzedIndex"/>). When the target is gone the missile flies on unguided.
+        /// </summary>
+        /// <param name="ignoreSide">Aircraft of this side are neither seen nor fuzed on (-1: none). A match passes
+        /// the launcher's team when missiles must not hit friends.</param>
+        public void Step(IReadOnlyList<AirBody> bodies, int targetIndex, int launcherIndex,
+                         IReadOnlyList<IrSource> decoys, IAtmosphere atm, double gravity, double dt,
+                         int ignoreSide = -1)
+        {
             if (Status != MissileStatus.Flying) return;
-            if (!targetAlive) Guided = false;
+            AirBody target = bodies[targetIndex];
+            if (!target.Alive) Guided = false;
 
             Vec3 cmd = new Vec3(0.0, 0.0, 0.0);
-            if (Guided) cmd = Seek(targetBeforeNed, targetVelNed, targetTailDirNed, decoys ?? NoDecoys, gravity, dt);
+            if (Guided)
+            {
+                _sources.Clear();
+                if (decoys != null) _sources.AddRange(decoys);
+                for (int k = 0; k < bodies.Count; k++)
+                {
+                    AirBody o = bodies[k];
+                    if (k == targetIndex || k == launcherIndex || !o.Alive || o.Side == ignoreSide) continue;
+                    _sources.Add(new IrSource
+                    {
+                        PositionNed = o.BeforeNed, VelocityNed = o.VelocityNed,
+                        Intensity = Infrared.AircraftIntensity(_c.Ir, o.TailDirNed, _s.PositionNed - o.BeforeNed),
+                        Id = OtherAircraftId - k
+                    });
+                }
+                cmd = Seek(target.BeforeNed, target.VelocityNed, target.TailDirNed, _sources, gravity, dt);
+            }
 
             Vec3 before = _s.PositionNed;
             _s = MissileDynamics.Step(_s, cmd, _c, atm, gravity, dt);
 
-            if (targetAlive)
+            if (target.Alive)
             {
-                Vec3 a = before - targetBeforeNed, b = _s.PositionNed - targetAfterNed;
-                double closest = HitTest.ClosestDistance(a, b);
+                double closest = HitTest.ClosestDistance(before - target.BeforeNed, _s.PositionNed - target.AfterNed);
                 if (closest < ClosestM) ClosestM = closest;
-                bool passed = b.Length > closest + 1e-9;
-                if (_s.TimeS >= _c.ArmTimeS && passed && closest <= _c.FuzeRadiusM)
+            }
+            if (_s.TimeS >= _c.ArmTimeS)
+            {
+                for (int k = 0; k < bodies.Count; k++)
                 {
-                    Status = _rng.NextDouble() < Guidance.KillProbability(_c, closest)
-                        ? MissileStatus.Hit : MissileStatus.Missed;
-                    return;
+                    AirBody o = bodies[k];
+                    if (k == launcherIndex || !o.Alive || o.Side == ignoreSide) continue;
+                    Vec3 a = before - o.BeforeNed, b = _s.PositionNed - o.AfterNed;
+                    double closest = HitTest.ClosestDistance(a, b);
+                    bool passed = b.Length > closest + 1e-9;
+                    if (passed && closest <= _c.FuzeRadiusM)
+                    {
+                        FuzedIndex = k;
+                        Status = _rng.NextDouble() < Guidance.KillProbability(_c, closest)
+                            ? MissileStatus.Hit : MissileStatus.Missed;
+                        return;
+                    }
                 }
             }
             if (_s.TimeS >= _c.MaxFlightS - 1e-9 || _s.VelocityNed.Length < _c.MinSpeedMps)
