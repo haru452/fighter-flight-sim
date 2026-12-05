@@ -81,6 +81,7 @@ namespace FlightCore.Control
                              / System.Math.Max(o.Tas, 1.0);
             double alphaLead = o.AlphaRad + Gains.AlphaLeadS * (s.OmegaBody.Y - qSteady) + Gains.AlphaSteadyLeadS * qSteady;
             double ceiling = o.LoadFactorG + Gains.AlphaLimitGPerRad * (Limits.MaxAlphaRad - alphaLead);
+            if (ceiling < Limits.MinNz) ceiling = Limits.MinNz; // far above the limit: push, but not past -2 G
             if (cmd > ceiling) { cmd = ceiling; status.AlphaLimited = true; }
             status.NzCommand = cmd;
             _nz.Kp = Gains.NzKp;
