@@ -1,5 +1,6 @@
 using FlightCore.Atmosphere;
 using FlightCore.Dynamics;
+using FlightCore.Session;
 using NUnit.Framework;
 
 namespace FlightSim.Tests

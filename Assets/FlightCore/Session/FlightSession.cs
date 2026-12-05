@@ -3,9 +3,10 @@ using FlightCore.Atmosphere;
 using FlightCore.Control;
 using FlightCore.Dynamics;
 using FlightCore.Math;
+using FlightCore.Scenarios;
 using FlightCore.Trim;
 
-namespace FlightSim
+namespace FlightCore.Session
 {
     /// <summary>
     /// UnityEngine-free driver of one simulated F-16: trims at the start condition, then turns frame times into

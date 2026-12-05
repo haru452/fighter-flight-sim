@@ -2,6 +2,8 @@ using System;
 using System.Text;
 using FlightCore.Atmosphere;
 using FlightCore.Dynamics;
+using FlightCore.Scenarios;
+using FlightCore.Session;
 using UnityEngine;
 
 namespace FlightSim
