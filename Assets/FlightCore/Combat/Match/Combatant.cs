@@ -24,6 +24,8 @@ namespace FlightCore.Combat.Matches
         public Gun Gun { get; private set; }
         public FlareDispenser Flares { get; private set; }
         public int MissilesLeft { get; set; }
+        /// <summary>Gun rounds that hit this aircraft (counted up to the kill).</summary>
+        public int GunHitsTaken { get; set; }
         public bool Alive { get; set; }
         public MatchRecord Record { get; private set; }
 
