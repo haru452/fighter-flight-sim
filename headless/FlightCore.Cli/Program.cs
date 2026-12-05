@@ -10,6 +10,9 @@ namespace FlightCore.Cli
     /// Usage: FlightCore.Cli [--data &lt;dir&gt;] &lt;scenario.json&gt; &lt;out.csv&gt;
     ///        FlightCore.Cli [--data &lt;dir&gt;] --trim-only &lt;scenario.json&gt;
     ///        FlightCore.Cli --weapons-report &lt;dir&gt;
+    ///        FlightCore.Cli [--data &lt;dir&gt;] --match &lt;seed&gt; &lt;count&gt; &lt;out.csv&gt;
+    ///        FlightCore.Cli [--data &lt;dir&gt;] --bench &lt;count&gt;
+    /// --match and --bench run 3 v 3 matches with random pilots (see MatchCommand).
     /// --weapons-report writes the missile validation CSVs (see WeaponsReport) and needs no F-16 data.
     /// --trim-only prints the scenario's trim as one JSON line {alphaRad, elevatorRad, throttle, cost, converged}
     /// to stdout and exits 0 if the trim converged, 2 if not (the JSON is printed either way).
@@ -18,7 +21,7 @@ namespace FlightCore.Cli
     /// </summary>
     public static class Program
     {
-        private const string Usage = "usage: FlightCore.Cli [--data <dir>] <scenario.json> <out.csv> | [--data <dir>] --trim-only <scenario.json> | --weapons-report <dir>";
+        private const string Usage = "usage: FlightCore.Cli [--data <dir>] <scenario.json> <out.csv> | [--data <dir>] --trim-only <scenario.json> | --weapons-report <dir> | [--data <dir>] --match <seed> <count> <out.csv> | [--data <dir>] --bench <count>";
 
         public static int Main(string[] args)
         {
@@ -29,6 +32,23 @@ namespace FlightCore.Cli
                     if (args.Length != 2) return Fail("--weapons-report needs one directory. " + Usage);
                     WeaponsReport.Write(args[1]);
                     return 0;
+                }
+                int m0 = args.Length >= 2 && args[0] == "--data" ? 2 : 0;
+                if (args.Length > m0 && (args[m0] == "--match" || args[m0] == "--bench"))
+                {
+                    string dir = m0 == 2 ? args[1] : FindDataDir(Directory.GetCurrentDirectory());
+                    if (dir == null || !Directory.Exists(dir))
+                        return Fail("F-16 data folder not found; use --data <dir>");
+                    F16Data f16 = F16Data.Load(name => File.ReadAllText(Path.Combine(dir, name)));
+                    var inv = System.Globalization.CultureInfo.InvariantCulture;
+                    if (args[m0] == "--match")
+                    {
+                        if (args.Length != m0 + 4) return Fail("--match needs <seed> <count> <out.csv>. " + Usage);
+                        return MatchCommand.Run(f16, ulong.Parse(args[m0 + 1], inv), int.Parse(args[m0 + 2], inv),
+                                                args[m0 + 3]);
+                    }
+                    if (args.Length != m0 + 2) return Fail("--bench needs <count>. " + Usage);
+                    return MatchCommand.Bench(f16, int.Parse(args[m0 + 1], inv));
                 }
                 string dataDir = null, scenarioPath = null, outPath = null;
                 bool trimOnly = false;
