@@ -135,7 +135,14 @@ namespace FlightCore.Combat.Matches
                     _wasGloc[i] = gloc;
                     c.Session.Command = _orders[i].Command;
                     c.Session.Advance(dt);
-                    if (c.Pilot != null) c.Pilot.Update(c.Session.Sim.Outputs().LoadFactorG, dt);
+                    FlightOutputs after0 = c.Session.Sim.Outputs();
+                    if (c.Pilot != null)
+                    {
+                        c.Pilot.Update(after0.LoadFactorG, dt);
+                        c.Record.GStageS[(int)c.Pilot.Stage] += dt;
+                    }
+                    if (c.Session.Sim.Flags.AeroOutOfRange || after0.Mach > 0.8) c.Record.AeroOutOfRangeS += dt;
+                    else if (after0.Mach > 0.6) c.Record.MachExtrapolatedS += dt;
                 }
                 AircraftState after = c.Session.Sim.State;
                 _bodies[i] = new AirBody
@@ -197,6 +204,13 @@ namespace FlightCore.Combat.Matches
                 if (-p.Z <= 0.0) Remove(i, Removal.Crash, -1);
                 else if (System.Math.Sqrt(p.X * p.X + p.Y * p.Y) > _c.ArenaRadiusM || -p.Z > _c.CeilingM)
                     Remove(i, Removal.OutOfArena, -1);
+            }
+
+            foreach (Combatant c in _combatants)
+            {
+                c.Record.RoundsFired = _c.Gun.Rounds - c.Gun.RoundsLeft;
+                c.Record.MissilesFired = _c.MissilesPerAircraft - c.MissilesLeft;
+                c.Record.FlaresUsed = _c.Missile.Ir.Flares - c.Flares.Left;
             }
 
             _step++;
