@@ -182,5 +182,49 @@ namespace FlightCore.UnitTests
             Assert.Equal(511, gun.RoundsLeft);
             Assert.Empty(gun.Bullets);
         }
-    }
+    
+        // Fires for seconds at fixed targets; returns the hits on each.
+        private static int[] FireAt(Gun gun, double seconds, params GunTarget[] targets)
+        {
+            var total = new int[targets.Length];
+            var hits = new int[targets.Length];
+            int n = (int)System.Math.Round(seconds / Dt);
+            for (int i = 0; i < n; i++)
+            {
+                gun.Step(true, Shooter(), targets, hits, G, Dt);
+                for (int k = 0; k < targets.Length; k++) total[k] += hits[k];
+            }
+            return total;
+        }
+
+        private static GunTarget At(double x, double y, bool alive = true)
+        {
+            var p = new Vec3(x, y, -3000);
+            return new GunTarget { BeforeNed = p, AfterNed = p, Alive = alive };
+        }
+
+        [Fact]
+        public void Rounds_hit_whichever_aircraft_is_in_the_line_of_fire()
+        {
+            int[] h = FireAt(new Gun(NoSpread(), 1), 1.0, At(300, 0), At(800, 0));
+            Assert.True(h[0] > 0);
+            Assert.Equal(0, h[1]);
+        }
+
+        [Fact]
+        public void Rounds_pass_a_dead_aircraft_and_hit_the_one_behind()
+        {
+            int[] h = FireAt(new Gun(NoSpread(), 1), 1.0, At(300, 0, false), At(800, 0));
+            Assert.Equal(0, h[0]);
+            Assert.True(h[1] > 0);
+        }
+
+        [Fact]
+        public void A_round_hits_the_nearer_of_two_close_aircraft()
+        {
+            int[] h = FireAt(new Gun(NoSpread(), 1), 1.0, At(300, 4), At(300, 1));
+            Assert.Equal(0, h[0]);
+            Assert.True(h[1] > 0);
+        }
+}
 }
