@@ -2133,7 +2133,6 @@ MonoBehaviour:
   yawAuthority: 0.4
   pitchTrimDegPerSecond: 0.5
   sasOnAtStart: 0
-  gToleranceG: 9
   weaponsRange: 1
   weaponsSeed: 1
 --- !u!114 &2143942804

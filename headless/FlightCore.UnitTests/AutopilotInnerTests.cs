@@ -72,6 +72,19 @@ namespace FlightCore.UnitTests
         }
 
         [Fact]
+        public void Alpha_protection_does_not_command_below_min_nz()
+        {
+            var trim = H.Trim(0.30);
+            Autopilot ap = H.NewAutopilot(trim);
+            // Engaged far above the alpha limit (32 deg at 1 G): the alpha ceiling alone would ask for about -4 G.
+            FlightOutputs high = Outputs(trim);
+            high.AlphaRad = 32.0 * Deg;
+            ap.Update(AutopilotCommand.InnerLoop(1.0, 0.0, H.TasMps), trim.State, high, Simulation.Dt);
+            Assert.True(ap.Status.AlphaLimited);
+            Assert.Equal(-2.0, ap.Status.NzCommand, 12);
+        }
+
+        [Fact]
         public void Nz_command_is_clamped()
         {
             var trim = H.Trim(0.30);
