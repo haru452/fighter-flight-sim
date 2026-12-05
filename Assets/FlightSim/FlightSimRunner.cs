@@ -1,6 +1,7 @@
 using System.Text;
 using FlightCore.Atmosphere;
 using FlightCore.Combat;
+using FlightCore.Session;
 using UnityEngine;
 
 namespace FlightSim

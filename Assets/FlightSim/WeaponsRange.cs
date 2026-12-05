@@ -5,6 +5,7 @@ using FlightCore.Combat;
 using FlightCore.Control;
 using FlightCore.Dynamics;
 using FlightCore.Math;
+using FlightCore.Session;
 
 namespace FlightSim
 {

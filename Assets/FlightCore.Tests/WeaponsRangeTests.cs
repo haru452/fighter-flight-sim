@@ -2,6 +2,7 @@ using FlightCore.Atmosphere;
 using FlightCore.Combat;
 using FlightCore.Dynamics;
 using FlightCore.Math;
+using FlightCore.Session;
 using NUnit.Framework;
 
 namespace FlightSim.Tests

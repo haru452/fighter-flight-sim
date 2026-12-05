@@ -2,9 +2,9 @@ using System;
 using System.IO;
 using System.Text;
 using FlightCore.Dynamics;
-using FlightCore.Scenarios;
+using FlightCore.Session;
 
-namespace FlightSim
+namespace FlightCore.Scenarios
 {
     /// <summary>
     /// Records a flight in memory with the headless CSV format (CsvLog: same columns, units and row convention),

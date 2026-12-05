@@ -5,6 +5,7 @@ using FlightCore.Aircraft;
 using FlightCore.Atmosphere;
 using FlightCore.Dynamics;
 using FlightCore.Scenarios;
+using FlightCore.Session;
 using NUnit.Framework;
 using UnityEngine;
 
